@@ -161,11 +161,16 @@ function buildDay(name){
 // Superserija privzeto samo za nasprotne mišice (biceps/triceps, prsi/hrbet); uporabnik jo vklopi/izklopi za vsak dan
 const ANTAG=[['Biceps','Triceps'],['Chest','Back']];
 const isAntag=g=>g.length===2&&ANTAG.some(p=>p.every(x=>g.includes(x)));
-const daySS=(i,g)=>{const v=(S.settings.ssDays||[])[i];return g.length>1&&(v===undefined||v===null?isAntag(g):!!v);};
+// Privzeto: superserije samo za nasprotne mišice ali mišice, ki si ne tekmujejo (trebuh, meča); ne za cilj moč ali začetnike
+const NONCOMP=['Abs','Calves'];
+const ssDefault=g=>g.length===2&&S.settings.goal!=='moc'&&S.settings.level!=='beginner'&&(isAntag(g)||g.some(x=>NONCOMP.includes(x)));
+const daySS=(i,g)=>{const v=(S.settings.ssDays||[])[i];return g.length>1&&(v===undefined||v===null?ssDefault(g):!!v);};
 function applySS(items,groups,on){const gi=it=>{const e=BYID[it.id]||{p:[]};const k=groups.findIndex(g=>GROUPS[g].some(sl=>e.p.includes(sl.replace(' C',''))));return k<0?groups.length:k;};
   items.forEach(it=>delete it.ss);const by=groups.map(()=>[]);const rest=[];items.forEach(it=>{const k=gi(it);(by[k]||rest).push(it);});
-  let out=[];if(on){const mx=Math.max(...by.map(b=>b.length));for(let r=0;r<mx;r++)by.forEach(b=>{if(b[r])out.push(b[r]);});}else out=by.flat();out=out.concat(rest);
-  if(on)out.forEach((it,k)=>{if(k%2===0&&out[k+1])it.ss=out[k+1].ss=k/2+1;});return out;}
+  let out=[];if(on){const ob=by.map((b,k)=>({b,k})).sort((x,y)=>NONCOMP.includes(groups[x.k])-NONCOMP.includes(groups[y.k])).map(x=>x.b);const mx=Math.max(...ob.map(b=>b.length));for(let r=0;r<mx;r++)ob.forEach(b=>{if(b[r])out.push(b[r]);});}else out=by.flat();out=out.concat(rest);
+  if(on){const solo=out.length>2&&(BYID[out[0].id]||{}).m==='compound'?1:0;let n=1; // prva težka vaja ostane samostojna
+    for(let k=solo;k+1<out.length;k+=2){out[k].ss=out[k+1].ss=n++;}}
+  return out;}
 function buildGroups(groups,ss){
   const n=S.settings.perDay, lists=groups.map(g=>[...GROUPS[g]]), slots=[];
   for(let k=0;slots.length<n&&k<n*3;k++){const l=lists[k%lists.length];const base=GROUPS[groups[k%lists.length]];slots.push({g:k%lists.length,sl:l.length?l.shift():base[slots.length%base.length].replace(' C','')});}
@@ -297,7 +302,7 @@ function setVal(i,j,k,v){S.current.items[i].sets[j][k]=v;save();}
 function tick(i,j,v){const s=S.current.items[i].sets[j];s.done=v;if(!v)openEx.add(i);else openEx.delete(i);const wasCur=curIdx();if(v&&!s.r)s.r=String(S.current.items[i].rmax);
   if(v&&S.current.items[i].sets[j+1]&&!S.current.items[i].sets[j+1].w)S.current.items[i].sets[j+1].w=s.w;save();render();if(!v)return;try{navigator.vibrate&&navigator.vibrate(15);}catch(e){}const nc=curIdx();if(nc!==wasCur&&nc>=0){const el=document.getElementById('ex'+nc);if(el)setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'center'}),80);}else if(nc<0)toast('All sets done — tap Finish');const p=partnerOf(i);
   if(p>i){stopTimer();toast('Now: '+((BYID[S.current.items[p].id]||{}).n||'next exercise')+' — no rest');}
-  else if(S.settings.timer&&S.settings.trackTime)startTimer(S.current.items[i].rest);}
+  else if(S.settings.timer&&S.settings.trackTime)startTimer(+S.current.items[i].rest+(p>=0?30:0));}
 function curIdx(){if(!S.current||!S.settings.logSets)return -1;return S.current.items.findIndex(it=>it.sets.some(x=>!x.wu&&!x.done));}
 function partnerOf(i){const a=S.current.items,it=a[i];if(it.ss==null)return -1;if(a[i+1]&&a[i+1].ss===it.ss)return i+1;if(a[i-1]&&a[i-1].ss===it.ss)return i-1;return -1;}
 let toastT;function toast(t){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';document.body.appendChild(el);}el.textContent=t;el.className='show';clearTimeout(toastT);toastT=setTimeout(()=>el.className='',2600);}

@@ -215,7 +215,12 @@ const U=()=>S.settings.unit||'kg';
 const e1rm=(w,r)=>(+w||0)*(1+(+r||0)/30); // Epleyeva formula za ocenjeni 1RM
 function bestOf(id,upto){let b={e:0,w:0,v:0};for(const l of (upto??S.log)){const it=l.items.find(x=>x.id===id);if(!it)continue;for(const s of work(it.sets)){b.e=Math.max(b.e,e1rm(s.w,s.r));b.w=Math.max(b.w,+s.w||0);b.v=Math.max(b.v,(+s.w||0)*(+s.r||0));}}return b;}
 // Progresivna obremenitev: če si zadnjič v vseh serijah dosegel zgornjo mejo ponovitev, predlagaj večjo težo
-function sugg(id,rmax){const l=lastOf(id);if(!l)return {w:'',up:false};const w=+l.sets[0].w||0;
+function sessionsOf(id,n){const out=[];for(let i=S.log.length-1;i>=0&&out.length<n;i--){const it=S.log[i].items.find(x=>x.id===id);if(it){const d=work(it.sets);if(d.length)out.push(d);}}return out;}
+// Plato: 3 zaporedni treningi z isto težo in brez napredka ponovitev -> predlagaj -10 %
+function stalled(id,rmax){const ss=sessionsOf(id,3);if(ss.length<3)return null;const top=ss.map(d=>Math.max(...d.map(x=>+x.w||0))),reps=ss.map(d=>d.reduce((a,x)=>a+(+x.r||0),0));
+  if(!top[0]||top.some(w=>w!==top[0]))return null;if(ss[0].every(x=>(+x.r||0)>=rmax))return null;if(reps[0]>reps[2])return null;
+  const st=U()==='lb'?5:2.5;return {w:String(Math.max(st,Math.round(top[0]*0.9/st)*st)),from:top[0]};}
+function sugg(id,rmax){const stl=stalled(id,rmax);if(stl)return {w:stl.w,up:false,deload:true,from:stl.from};const l=lastOf(id);if(!l)return {w:'',up:false};const w=+l.sets[0].w||0;
   if(w>0&&l.sets.every(s=>(+s.r||0)>=rmax)){const e=BYID[id]||{};const inc=['barbell','machine','cable','e-z curl bar'].includes(e.e)?(U()==='lb'?5:2.5):['dumbbell','kettlebells'].includes(e.e)?(U()==='lb'?5:S.settings.sex==='female'?1:2):(U()==='lb'?2.5:1);return {w:String(w+inc),up:true,inc};}
   return {w:l.sets[0].w,up:false};}
 const fmtT=ms=>{const t=Math.floor(ms/1000);return `${Math.floor(t/3600)?Math.floor(t/3600)+':':''}${String(Math.floor(t/60)%60).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;};
@@ -265,7 +270,7 @@ function vTrening(){
     if(fin&&!openEx.has(i)){h+=`<div class="card done-card${inSS?(first?' ss-top':' ss-bottom'):''}" onclick="openEx.add(${i});render()"><span class="dc-check"></span><span class="grow">${esc(e.n)}</span><span class="muted">${ws.length} sets</span></div>`;return;}
     h+=`<div class="card${inSS?(first?' ss-top':' ss-bottom'):''}${i===curIdx()?' current':''}" id="ex${i}"><div class="ex">${imgOf(e)}<div class="grow"><div class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</div>
       <div class="muted">${it.sets.filter(s=>!s.wu).length} × ${rr(it)} reps · ${it.rest}s rest</div>
-      ${sg.up?`<div class="hint">+${sg.inc} ${U()}</div>`:''}${it.sup?`<div class="hint">${INJURIES[it.sup].l} support · light weight</div>`:''}${!it.sup&&injuryOf(e)?`<div class="warn">May stress ${injuryOf(e).toLowerCase()}</div>`:''}</div>
+      ${sg.up?`<div class="hint">+${sg.inc} ${U()}</div>`:''}${sg.deload?`<div class="warn" onclick="exMenu(${i})">Stuck at ${sg.from} ${U()} 3× — lighter today, or swap</div>`:''}${it.sup?`<div class="hint">${INJURIES[it.sup].l} support · light weight</div>`:''}${!it.sup&&injuryOf(e)?`<div class="warn">May stress ${injuryOf(e).toLowerCase()}</div>`:''}</div>
       <button class="icon" onclick="exMenu(${i})" aria-label="More">${DOTS}</button></div>
       ${S.settings.logSets?`<table class="sets"><tr><th>Set</th><th>Previous</th><th>${U()}</th><th>Reps</th><th></th></tr>
       ${it.sets.map((s,j)=>{const k=s.wu?-1:n++;const pk=k>=0?prev[k]:null,p=pk?`${pk.w||0} × ${pk.r||0}`:'—';return `<tr class="${s.done?'done':''}${s.wu?' wu':''}${s.t?' t-'+s.t:''}"><td class="stype" onclick="setType(${i},${j})">${s.wu?'W':s.t?s.t.toUpperCase():k+1}</td><td class="prev" ${pk&&!s.wu?`onclick="fillPrev(${i},${j},'${esc(pk.w||'')}','${esc(pk.r||'')}')"`:''}>${s.wu?'':p}</td><td><input type="number" inputmode="decimal" step="0.5" placeholder="0" value="${esc(s.w)}" onchange="setVal(${i},${j},'w',this.value)"></td>
@@ -419,11 +424,11 @@ function renderList(){const r=filtered(),fav=new Set(S.favs),ex=new Set(S.exclud
 function picker(cb){F.lim=60;openModal(`<h2>Choose an exercise</h2>${filtersHtml()}<div class="list" id="pickList" style="margin-top:10px"></div>`);pickCb=cb;renderList();}
 function choose(id){const cb=pickCb;closeModal();cb&&cb(id);}
 function showEx(id){const e=BYID[id];if(!e)return;const fav=S.favs.includes(id),ex=S.excluded.includes(id);
-  openModal(`<h2>${esc(e.n)}</h2><div class="bigmap">${bodySvg(e.p,e.s,'body big')}<div class="legend"><span><i class="l2"></i>Primary</span><span><i class="l1"></i>Secondary</span></div></div>
+  openModal(`<h2>${esc(e.n)}</h2>${e.img&&e.img.length?`<div class="demo-anim${e.img.length>1?' two':''}">${e.img.slice(0,2).map((x,k)=>`<img src="${IMG+x}" alt="" class="f${k}" onerror="this.parentNode.remove()">`).join('')}</div>`:''}<div class="bigmap">${bodySvg(e.p,e.s,'body big')}<div class="legend"><span><i class="l2"></i>Primary</span><span><i class="l1"></i>Secondary</span></div></div>
    <p><span class="tag">Primary: ${esc(mus(e))}</span>${e.s&&e.s.length?`<span class="tag">Secondary: ${esc(e.s.map(m=>MUSCLES[m]||m).join(', '))}</span>`:''}
    <span class="tag">${EQUIP[e.e]||esc(e.e)}</span><span class="tag">${LEVELS[e.l]||''}</span><span class="tag">${CATS[e.c]||esc(e.c)}</span></p>
    <h3>How to perform</h3><ol>${(e.i||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
-   ${e.img&&e.img.length?`<details class="demo"><summary>Show demonstration photos</summary><div class="imgs">${e.img.map(i=>`<img loading="lazy" src="${IMG+i}">`).join('')}</div></details>`:''}${exHistory(id)}
+${exHistory(id)}
    <div class="row"><button class="${fav?'on':''}" onclick="toggle('favs','${esc(id)}')">★ ${fav?'Favorite':'Add to favorites'}</button>
    <button class="${ex?'on':''}" onclick="toggle('excluded','${esc(id)}')">🚫 ${ex?'Never suggested':'Never suggest'}</button>
    ${S.plan?`<button onclick="addToToday('${esc(id)}')">+ Add to today</button><select onchange="if(this.value!==''){S.plan.days[+this.value].items.push(itemFor('${esc(id)}'));S.current=null;save();closeModal();render();}"><option value="">+ Add to plan (day)…</option>${S.plan.days.map((d,i)=>`<option value="${i}">${esc(d.name)}</option>`).join('')}</select>`:''}
@@ -463,7 +468,7 @@ function vDnevnik(){
   const mk=measK,mlist=mk==='bw'?S.bw.map(x=>({d:x.d,v:x.w})):S.meas.filter(x=>x.k===mk).map(x=>({d:x.d,v:x.v})),mu=MEAS[mk].u==='w'?U():MEAS[mk].u;
   h+=`<div class="card"><div class="row"><h3 class="grow" style="margin:0">Body</h3><select class="chip-select" onchange="measK=this.value;render()">${Object.entries(MEAS).map(([k,v])=>`<option value="${k}" ${k===mk?'selected':''}>${v.l}</option>`).join('')}</select></div>
     <div class="row" style="margin-top:10px"><input id="bwIn" type="number" step="0.1" inputmode="decimal" placeholder="${mu}"><button onclick="addMeas()">Save</button>${mlist.length?`<span class="muted">Last ${mlist[mlist.length-1].v} ${mu}</span>`:''}</div>${lineChart(mlist,MEAS[mk].l+' ('+mu+')')}</div>`;
-  h+=S.log.map((l,i)=>({l,i})).reverse().map(({l,i})=>`<div class="card"><div class="row"><b class="grow">${l.date} · ${esc(l.day)}</b><span class="muted">${l.dur?fmtT(l.dur)+' · ':''}${l.vol?l.vol.toLocaleString()+' '+U():''}</span><button class="sm danger" onclick="if(confirm('Delete this entry?')){S.log.splice(${i},1);save();render();}">🗑</button></div>
+  h+=S.log.map((l,i)=>({l,i})).reverse().map(({l,i})=>`<div class="card"><div class="row"><b class="grow">${l.date} · ${esc(l.day)}</b><span class="muted">${l.dur?fmtT(l.dur)+' · ':''}${l.vol?l.vol.toLocaleString()+' '+U():''}</span><button class="sm" onclick="editLog(${i})" aria-label="Edit">Edit</button></div>
     ${l.items.map(it=>{const d=work(it.sets);return d.length?`<div class="muted">${esc(it.name||(BYID[it.id]||{}).n)}: ${d.map(s=>`${s.w||0}${U()}×${s.r||0}`).join(', ')}</div>`:'';}).join('')}
     ${(l.prs||[]).map(x=>`<div class="hint">🏆 ${esc(x)}</div>`).join('')}</div>`).join('');
   if(!S.log.length)h+=`<div class="card muted">No workouts yet. When you finish a workout it shows up here.</div>`;
@@ -488,6 +493,11 @@ function calendar(){const days=new Set(S.log.map(l=>l.date)),f=new Date(calM+'-0
   let h='<div class="cal">'+['M','T','W','T','F','S','S'].map(x=>`<span class="cal-h">${x}</span>`).join('')+'<span></span>'.repeat(off);
   for(let d=1;d<=n;d++){const ds=calM+'-'+String(d).padStart(2,'0');h+=`<span class="${days.has(ds)?'on':''}${ds===t?' today':''}">${d}</span>`;}
   return h+'</div>';}
+function editLog(i){const l=S.log[i];openModal(`<h2>Edit workout</h2><div class="row"><input type="date" value="${l.date}" onchange="S.log[${i}].date=this.value;save()"><input class="grow" value="${esc(l.day)}" onchange="S.log[${i}].day=this.value;save()"></div>
+  ${l.items.map((it,k)=>`<h3 style="margin-top:16px">${esc(it.name||(BYID[it.id]||{}).n)}</h3><table class="sets"><tr><th>Set</th><th>${U()}</th><th>Reps</th><th></th></tr>${it.sets.map((x,j)=>`<tr class="${x.done?'done':''}"><td>${x.wu?'W':j+1}</td><td><input type="number" inputmode="decimal" value="${esc(x.w)}" onchange="logSet(${i},${k},${j},'w',this.value)"></td><td><input type="number" inputmode="numeric" value="${esc(x.r)}" onchange="logSet(${i},${k},${j},'r',this.value)"></td><td><input type="checkbox" ${x.done?'checked':''} onchange="logSet(${i},${k},${j},'done',this.checked)"></td></tr>`).join('')}</table>`).join('')}
+  <button class="pri wide" style="margin-top:16px" onclick="closeModal();render()">Done</button>
+  <button class="link danger" style="margin-top:8px" onclick="if(confirm('Delete this workout?')){S.log.splice(${i},1);save();closeModal();render();}">Delete workout</button>`);}
+function logSet(i,k,j,f,v){const l=S.log[i];l.items[k].sets[j][f]=v;l.vol=Math.round(l.items.reduce((a,it)=>a+work(it.sets).reduce((b,x)=>b+(+x.w||0)*(+x.r||0),0),0));save();}
 function addBW(){const v=+$('#bwIn').value;if(!v)return;S.bw=S.bw.filter(x=>x.d!==today());S.bw.push({d:today(),w:v});save();render();}
 function chart(id){
   const pts=[];S.log.forEach(l=>{const it=l.items.find(x=>x.id===id);if(!it)return;const d=work(it.sets);if(d.length)pts.push({d:l.date,w:Math.max(...d.map(s=>+s.w||0)),r:Math.max(...d.map(s=>+s.r||0))});});
@@ -558,7 +568,7 @@ function exportData(){const a=document.createElement('a');a.href=URL.createObjec
 function importData(f){if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.settings)throw 0;if(!confirm('Import this backup? Current data will be replaced.'))return;localStorage.setItem(KEY,t);S=load();index();go('trening');}catch(e){alert('This file is not a valid backup.');}});}
 
 // ---------- modal ----------
-function openModal(h){$('#modalBody').innerHTML=h;$('#modal').classList.remove('hidden');}
+function openModal(h){$('#modalBody').innerHTML=h;$('#modal').classList.remove('hidden');const b=document.querySelector('.modal-box');if(b)b.scrollTop=0;}
 function closeModal(){$('#modal').classList.add('hidden');pickCb=null;}
 $('#modalClose').onclick=closeModal;
 $('#modal').onclick=e=>{if(e.target.id==='modal')closeModal();};

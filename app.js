@@ -124,11 +124,10 @@ function buildDay(name){
   for(const sl of slots){const [m,c]=[sl.replace(' C',''),sl.endsWith(' C')];let e=pick(m,c,used);if(!e)for(const o of DAYS[name]){e=pick(o.replace(' C',''),false,used);if(e)break;}if(e){used.add(e.id);items.push(itemFor(e.id));}}
   return {name,items};
 }
-// Dan iz izbranih skupin: vaje se enakomerno razdelijo med skupine, sestavljene najprej
+// Dan iz izbranih skupin: vaje se izmenjujejo med skupinami (npr. biceps, triceps, biceps ...), sestavljene najprej
 function buildGroups(groups){
   const n=S.settings.perDay, lists=groups.map(g=>[...GROUPS[g]]), slots=[];
   for(let k=0;slots.length<n&&k<n*3;k++){const l=lists[k%lists.length];const base=GROUPS[groups[k%lists.length]];slots.push({g:k%lists.length,sl:l.length?l.shift():base[slots.length%base.length].replace(' C','')});}
-  slots.sort((x,y)=>x.g-y.g);
   const used=new Set(), items=[];
   for(const {sl} of slots){const m=sl.replace(' C',''),c=sl.endsWith(' C');const e=pick(m,c,used);if(e){used.add(e.id);items.push(itemFor(e.id));}}
   return {name:groups.join(' + '),groups:[...groups],items};

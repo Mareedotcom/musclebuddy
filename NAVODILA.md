@@ -1,4 +1,4 @@
-# Fitness aplikacija — navodila
+# MuscleBuddy — navodila
 
 Aplikacija je v angleščini.
 

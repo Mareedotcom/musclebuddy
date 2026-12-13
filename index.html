@@ -5,21 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MuscleBuddy">
-<meta name="theme-color" content="#111418">
+<meta name="theme-color" content="#0a0d12">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.png">
 <title>MuscleBuddy</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1>💪 MuscleBuddy</h1>
+  <h1><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#04221a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg></span><span>Muscle<em>Buddy</em></span></h1>
 </header>
 <main id="view"></main>
 <nav id="tabs">
-  <button data-tab="trening">🏋️<span>Workout</span></button>
-  <button data-tab="plan">📅<span>Plan</span></button>
-  <button data-tab="vaje">📚<span>Exercises</span></button>
-  <button data-tab="dnevnik">📈<span>Log</span></button>
-  <button data-tab="nastavitve">⚙️<span>Settings</span></button>
+  <button data-tab="trening"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/></svg><span>Workout</span></button>
+  <button data-tab="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg><span>Plan</span></button>
+  <button data-tab="vaje"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg><span>Exercises</span></button>
+  <button data-tab="dnevnik"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg><span>Log</span></button>
+  <button data-tab="nastavitve"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg><span>Settings</span></button>
 </nav>
 <div id="modal" class="hidden"><div class="modal-box"><button class="close" id="modalClose">✕</button><div id="modalBody"></div></div></div>
 <div id="timer" class="hidden"></div>

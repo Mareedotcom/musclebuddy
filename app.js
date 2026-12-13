@@ -170,7 +170,7 @@ function vTrening(){
   const dstr=new Date(c.date+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
   let h=`<section class="hero"><div class="grow"><div class="eyebrow">${dstr}</div><h2 class="title">${esc(c.day)}</h2>
     <div class="muted">${c.items.length} exercises · ${[...pm].slice(0,4).map(m=>MUSCLES[m]||m).join(', ')}</div>
-    <div class="row" style="margin-top:12px"><span class="pill" id="elapsed">${c.start?fmtT(Date.now()-c.start):'Not started'}</span><select class="chip-select" onchange="switchDay(+this.value)">${opts}</select></div></div>
+    <div class="row" style="margin-top:12px">${c.start?`<span class="pill" id="elapsed">${fmtT(Date.now()-c.start)}</span>`:`<button class="pill startbtn" onclick="S.current.start=Date.now();save();render()">▶ Start timer</button>`}<select class="chip-select" onchange="switchDay(+this.value)">${opts}</select></div></div>
     <div class="heromap">${bodySvg([...pm],[...sm],'body')}</div></section>`;
   c.items.forEach((it,i)=>{
     const e=BYID[it.id]||{n:'(unknown exercise)',p:[]};const last=lastOf(it.id);const sg=sugg(it.id,it.rmax);let n=0;const prev=last?last.sets:[];
@@ -206,7 +206,7 @@ function calcPlates(){let side=((+$('#pT').value||0)-(+$('#pB').value||0))/2;if(
   $('#pR').innerHTML=`<b>Each side:</b> ${out.length?out.map(p=>`<span class="plate">${p}</span>`).join(' '):'no plates'}${side>0.01?`<div class="muted">${side.toFixed(2)} kg per side can't be made with standard plates.</div>`:''}`;}
 function switchDay(i){S.dayIdx=i;S.current=null;render();}
 function setVal(i,j,k,v){S.current.items[i].sets[j][k]=v;save();}
-function tick(i,j,v){const s=S.current.items[i].sets[j];s.done=v;if(v&&!S.current.start)S.current.start=Date.now();if(v&&!s.r)s.r=String(S.current.items[i].rmax);
+function tick(i,j,v){const s=S.current.items[i].sets[j];s.done=v;if(v&&!s.r)s.r=String(S.current.items[i].rmax);
   if(v&&S.current.items[i].sets[j+1]&&!S.current.items[i].sets[j+1].w)S.current.items[i].sets[j+1].w=s.w;save();render();if(v&&S.settings.timer)startTimer(S.current.items[i].rest);}
 function addSet(i){const s=S.current.items[i].sets;s.push({w:s.length?s[s.length-1].w:'',r:'',done:false});save();render();}
 function delSet(i){S.current.items[i].sets.pop();save();render();}

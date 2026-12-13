@@ -42,7 +42,14 @@ const SPLITS = {
   ul:{l:'Upper / Lower',d:['Upper body','Lower body']},
   ppl:{l:'Push / Pull / Legs',d:['Push','Pull','Legs']},
   pplul:{l:'Push / Pull / Legs + Upper / Lower',d:['Push','Pull','Legs','Upper body','Lower body']},
-  bro:{l:'Body part split (Chest, Back, Legs, Shoulders, Arms)',d:['Chest','Back','Legs','Shoulders','Arms']}};
+  bro:{l:'Body part split (Chest, Back, Legs, Shoulders, Arms)',d:['Chest','Back','Legs','Shoulders','Arms']},
+  mine:{l:'I choose muscle groups for each day (e.g. Biceps + Triceps)'}};
+// Mišične skupine, ki jih uporabnik sam razporedi po dnevih
+const GROUPS = {Chest:['chest C','chest C','chest','chest'],Back:['lats C','middle back C','lats','middle back','lower back'],
+  Shoulders:['shoulders C','shoulders','shoulders','shoulders'],Biceps:['biceps','biceps','biceps','forearms'],Triceps:['triceps','triceps','triceps','triceps'],
+  Legs:['quadriceps C','hamstrings C','quadriceps','glutes','hamstrings','calves'],Glutes:['glutes C','glutes','glutes'],Abs:['abdominals','abdominals','abdominals'],
+  Traps:['traps','traps'],Calves:['calves','calves'],Forearms:['forearms','forearms']};
+const PAIRS = [['Chest','Triceps'],['Back','Biceps'],['Legs','Abs'],['Shoulders','Traps'],['Chest','Back'],['Biceps','Triceps'],['Legs','Shoulders']];
 // Znane osnovne vaje dobijo prednost pri sestavljanju treninga
 const STAPLES = new Set(['Barbell_Bench_Press_-_Medium_Grip','Barbell_Incline_Bench_Press_-_Medium_Grip','Dumbbell_Bench_Press',
  'Machine_Bench_Press','Dumbbell_Flyes','Incline_Dumbbell_Flyes','Butterfly','Flat_Bench_Cable_Flyes','Pushups','Dips_-_Chest_Version',
@@ -57,7 +64,7 @@ const STAPLES = new Set(['Barbell_Bench_Press_-_Medium_Grip','Barbell_Incline_Be
 
 // ---------- stanje ----------
 const DEF = {settings:{goal:'masa',days:5,split:'auto',equip:[...PRESETS['Gym (all)']],level:'intermediate',
-  perDay:6,sets:3,rmin:8,rmax:12,rest:90,timer:true,focus:[]},
+  perDay:6,sets:3,rmin:8,rmax:12,rest:90,timer:true,focus:[],mydays:PAIRS.map(p=>[...p])},
   plan:null,dayIdx:0,current:null,log:[],favs:[],excluded:[],custom:[],bw:[]};
 let S = load();
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s)return Object.assign(structuredClone(DEF),s,{settings:Object.assign({},DEF.settings,s.settings)});}catch(e){}return structuredClone(DEF);}
@@ -115,6 +122,15 @@ function buildDay(name){
   for(const sl of slots){const [m,c]=[sl.replace(' C',''),sl.endsWith(' C')];let e=pick(m,c,used);if(!e)for(const o of DAYS[name]){e=pick(o.replace(' C',''),false,used);if(e)break;}if(e){used.add(e.id);items.push(itemFor(e.id));}}
   return {name,items};
 }
+// Dan iz izbranih skupin: vaje se enakomerno razdelijo med skupine, sestavljene najprej
+function buildGroups(groups){
+  const n=S.settings.perDay, lists=groups.map(g=>[...GROUPS[g]]), slots=[];
+  for(let k=0;slots.length<n&&k<n*3;k++){const l=lists[k%lists.length];const base=GROUPS[groups[k%lists.length]];slots.push({g:k%lists.length,sl:l.length?l.shift():base[slots.length%base.length].replace(' C','')});}
+  slots.sort((x,y)=>x.g-y.g);
+  const used=new Set(), items=[];
+  for(const {sl} of slots){const m=sl.replace(' C',''),c=sl.endsWith(' C');const e=pick(m,c,used);if(e){used.add(e.id);items.push(itemFor(e.id));}}
+  return {name:groups.join(' + '),groups:[...groups],items};
+}
 function splitDays(){
   const s=S.settings;let key=s.split;
   if(key==='auto') key = s.days<=3?'fb':s.days===4?'ul':s.days===5?'pplul':'ppl';
@@ -123,6 +139,8 @@ function splitDays(){
   return out;
 }
 function generatePlan(){
+  if(S.settings.split==='mine'){const md=S.settings.mydays;
+    S.plan={days:Array.from({length:S.settings.days},(_,i)=>buildGroups((md[i]&&md[i].length?md[i]:PAIRS[i%PAIRS.length])))};S.dayIdx=0;S.current=null;save();return;}
   const names=splitDays(), count={};
   S.plan={days:names.map(n=>{count[n]=(count[n]||0)+1;const d=buildDay(n);if(names.filter(x=>x===n).length>1)d.name=n+' '+'ABCD'[count[n]-1];return d;})};
   S.dayIdx=0;S.current=null;save();
@@ -266,7 +284,7 @@ function setIt(di,ii,k,v){S.plan.days[di].items[ii][k]=Math.max(0,+v||0);save();
 function planSwap(di,ii){swapItem(S.plan.days[di].items,ii);S.current=null;save();render();}
 function planPick(di,ii){picker(id=>{const a=S.plan.days[di].items;if(ii<0)a.push(itemFor(id));else a[ii].id=id;S.current=null;save();render();});}
 function planMove(di,i,d){const a=S.plan.days[di].items,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];S.current=null;save();render();}
-function regenDay(di){const d=S.plan.days[di];const base=Object.keys(DAYS).find(n=>d.name.startsWith(n));
+function regenDay(di){const d=S.plan.days[di];if(d.groups){if(!confirm('Rebuild the exercises for this day?'))return;S.plan.days[di]=buildGroups(d.groups);S.current=null;save();render();return;}const base=Object.keys(DAYS).find(n=>d.name.startsWith(n));
   if(!base)return alert('This day has no template (you renamed it). Add exercises manually or swap them with 🔀.');
   if(!confirm('Rebuild the exercises for this day?'))return;d.items=buildDay(base).items;S.current=null;save();render();}
 function delDay(di){if(S.plan.days.length<2)return alert('A plan needs at least one day.');if(!confirm('Delete this day?'))return;S.plan.days.splice(di,1);S.dayIdx=0;S.current=null;save();render();}
@@ -368,8 +386,10 @@ function vNast(){const s=S.settings;
   const radio=(k,obj)=>Object.entries(obj).map(([v,l])=>`<label class="chk"><input type="radio" name="${k}" ${String(s[k])===String(v)?'checked':''} onchange="setS('${k}','${v}')">${typeof l==='object'?l.l:l}</label>`).join('');
   $('#view').innerHTML=`<div class="card"><h2 class="title">Settings</h2>
   <div class="field"><b>Goal</b>${radio('goal',GOALS)}<div class="muted">Choosing a goal sets sets, reps and rest (you can change them below).</div></div>
-  <div class="field"><b>Workouts per week</b>${radio('days',{2:'2',3:'3',4:'4',5:'5',6:'6'})}</div>
-  <div class="field"><b>Training split</b>${radio('split',Object.fromEntries(Object.entries(SPLITS).map(([k,v])=>[k,v.l])))}</div>
+  <div class="field"><b>Workouts per week</b>${radio('days',{2:'2',3:'3',4:'4',5:'5',6:'6',7:'7 (every day)'})}</div>
+  <div class="field"><b>Training split</b>${radio('split',Object.fromEntries(Object.entries(SPLITS).map(([k,v])=>[k,v.l])))}
+    ${s.split==='mine'?`<div class="daybuilder">${Array.from({length:s.days},(_,i)=>{const sel=s.mydays[i]||[];return `<div class="dayrow"><div class="daylbl">Day ${i+1}</div><div>${Object.keys(GROUPS).map(g=>`<label class="chk sm"><input type="checkbox" ${sel.includes(g)?'checked':''} onchange="tglDay(${i},'${g}',this.checked)">${g}</label>`).join('')}</div></div>`;}).join('')}
+      <button class="link" onclick="S.settings.mydays=PAIRS.map(p=>[...p]);save();render()">Reset to suggested pairs</button></div>`:''}</div>
   <div class="field"><b>Level</b>${radio('level',LEVELS)}</div>
   <div class="field"><b>Equipment you have</b><div>${Object.keys(PRESETS).map(p=>`<button class="sm" onclick="S.settings.equip=[...PRESETS['${p}']];save();render()">${p}</button>`).join(' ')}</div>
     ${Object.entries(EQUIP).map(([v,l])=>`<label class="chk"><input type="checkbox" ${s.equip.includes(v)?'checked':''} onchange="tgl('equip','${v}',this.checked)">${l}</label>`).join('')}</div>
@@ -387,7 +407,8 @@ function vNast(){const s=S.settings;
    <p class="muted">Favorites: ${S.favs.length} · excluded: ${S.excluded.length} ${S.excluded.length?`<button class="sm" onclick="S.excluded=[];save();render()">Clear excluded</button>`:''} · my exercises: ${S.custom.length}</p></div>
   <div class="card muted">Exercise database (${window.EXERCISES.length} exercises, images and instructions): <a style="color:var(--acc)" href="https://github.com/yuhonas/free-exercise-db" target="_blank">free-exercise-db</a>, license: Unlicense (public domain). Muscle illustrations: <a href="https://github.com/giavinh79/react-body-highlighter" target="_blank">react-body-highlighter</a> (MIT).</div>`;
 }
-function setS(k,v){const s=S.settings;s[k]=['goal','split','level'].includes(k)?v:+v;
+function tglDay(i,g,on){const md=S.settings.mydays;while(md.length<=i)md.push([]);const a=md[i],j=a.indexOf(g);if(on&&j<0)a.push(g);if(!on&&j>=0)a.splice(j,1);save();}
+function setS(k,v){const s=S.settings;s[k]=['goal','split','level'].includes(k)?v:+v;if(k==='split'||k==='days'){save();render();return;}
   if(k==='goal')Object.assign(s,{sets:GOALS[v].sets,rmin:GOALS[v].rmin,rmax:GOALS[v].rmax,rest:GOALS[v].rest});save();if(['goal'].includes(k))render();}
 function tgl(k,v,on){const a=S.settings[k],i=a.indexOf(v);if(on&&i<0)a.push(v);if(!on&&i>=0)a.splice(i,1);save();}
 function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=`musclebuddy-backup-${today()}.json`;a.click();}

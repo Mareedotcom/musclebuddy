@@ -150,3 +150,5 @@ label.chk.sm:has(input:checked){background:var(--acc)}
 .credit{text-align:center;color:var(--faint);font-size:12.5px;padding:14px 0 2px;letter-spacing:.02em}.credit b{color:var(--mut);font-weight:650}
 .ss-tgl{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut);font-weight:600;cursor:pointer}
 .ss-tgl input{accent-color:var(--acc);width:16px;height:16px;margin:0}
+.warn{color:var(--gold);font-size:13px;margin-top:2px;font-weight:600}
+.tag.warn-tag{background:rgba(245,192,74,.12);color:var(--gold)}

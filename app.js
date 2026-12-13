@@ -103,18 +103,43 @@ const mus = e => (e.p||[]).map(m=>MUSCLES[m]||m).join(', ');
 
 // ---------- generator ----------
 function allowedLevels(){return {beginner:['beginner'],intermediate:['beginner','intermediate'],expert:['beginner','intermediate','expert']}[S.settings.level];}
+// Poškodbe: vaje, ki obremenjujejo poškodovan del, se ne predlagajo (po imenu vaje in mišicah)
+const INJURIES = {
+  shoulder:{l:'Shoulder',re:/shoulder press|military|overhead|push press|jerk|snatch|behind the neck|upright row|dip|handstand|arnold|pike|bradford|clean and press/i},
+  elbow:{l:'Elbow',re:/skull|lying triceps|french press|close-grip.*(bench|press)|dip|triceps extension|tate press|jm press|preacher|chin|pull-?up/i},
+  wrist:{l:'Wrist',re:/push-?up|front squat|clean|wrist|handstand|plank|reverse.*curl|zottman|snatch|renegade/i},
+  lowerback:{l:'Lower back',re:/deadlift|good ?morning|bent over|t-bar|squat|hyperextension|back extension|clean|snatch|superman|stiff-leg|romanian|pendlay|row.*barbell|barbell.*row|sit-?up|leg raise|atlas/i,m:['lower back']},
+  hip:{l:'Hip',re:/lunge|squat|sumo|split|step-?up|adductor|abductor|thigh|fire hydrant|kickback|pistol/i,m:['adductors','abductors']},
+  knee:{l:'Knee',re:/squat|lunge|jump|leg extension|step-?up|pistol|sissy|box|split|hack|bound|hop|skater|burpee/i},
+  ankle:{l:'Ankle',re:/jump|calf|run|sprint|hop|skip|lunge|bound|burpee|box|skater/i},
+  neck:{l:'Neck',re:/shrug|neck|upright row|behind the neck|crunch|sit-?up|harness/i,m:['neck']}};
+// Krepitev mišic okoli poškodovanega dela (lahke, varne vaje; 1 na trening, izmenično)
+const SUPPORT = {shoulder:['External_Rotation_with_Cable','External_Rotation_with_Band','External_Rotation','Face_Pull','Band_Pull_Apart','Reverse_Flyes'],
+  knee:['Lying_Leg_Curls','Seated_Leg_Curl','Butt_Lift_Bridge','Single_Leg_Glute_Bridge','Barbell_Hip_Thrust'],
+  lowerback:['Dead_Bug','Plank','Side_Bridge','Pallof_Press','Butt_Lift_Bridge'],
+  hip:['Butt_Lift_Bridge','Monster_Walk','Side_Bridge','Single_Leg_Glute_Bridge'],
+  elbow:['Palms-Up_Dumbbell_Wrist_Curl_Over_A_Bench','Palms-Down_Dumbbell_Wrist_Curl_Over_A_Bench','Cable_Wrist_Curl'],
+  wrist:['Cable_Wrist_Curl','Palms-Up_Dumbbell_Wrist_Curl_Over_A_Bench'],
+  ankle:['Seated_Calf_Raise'],neck:['Isometric_Neck_Exercise_-_Front_And_Back','Isometric_Neck_Exercise_-_Sides']};
+let supIdx=0;
+function addSupport(day){const inj=(S.settings.injuries||[]).filter(k=>SUPPORT[k]);if(!inj.length||S.settings.rehab===false)return day;
+  const k=inj[supIdx%inj.length];const eq=new Set([...S.settings.equip,'body only']);
+  const opts=SUPPORT[k].filter(id=>BYID[id]&&eq.has(BYID[id].e)&&!day.items.some(x=>x.id===id));
+  if(opts.length){const id=opts[Math.floor(supIdx/inj.length)%opts.length];day.items.push({id,sets:2,rmin:12,rmax:15,rest:45,sup:k});}
+  supIdx++;return day;}
+function injuryOf(e){for(const k of S.settings.injuries||[]){const r=INJURIES[k];if(r&&(r.re.test(e.n)||(r.m||[]).some(m=>e.p.includes(m))))return r.l;}return null;}
 function candidates(muscle, used){
   const lv=allowedLevels(), eq=new Set(S.settings.equip), ex=new Set(S.excluded);
-  return ALL().filter(e=>e.p.includes(muscle)&&['strength','powerlifting'].includes(e.c)&&eq.has(e.e)&&lv.includes(e.l)&&!ex.has(e.id)&&!used.has(e.id));
+  return ALL().filter(e=>e.p.includes(muscle)&&['strength','powerlifting'].includes(e.c)&&eq.has(e.e)&&lv.includes(e.l)&&!ex.has(e.id)&&!used.has(e.id)&&!injuryOf(e));
 }
 function pick(muscle, compound, used){
   let c=candidates(muscle,used);
   if(!c.length){ // sprosti stopnjo, če ni zadetkov
-    c=ALL().filter(e=>e.p.includes(muscle)&&S.settings.equip.includes(e.e)&&!S.excluded.includes(e.id)&&!used.has(e.id)&&e.c!=='stretching');
+    c=ALL().filter(e=>e.p.includes(muscle)&&S.settings.equip.includes(e.e)&&!S.excluded.includes(e.id)&&!used.has(e.id)&&e.c!=='stretching'&&!injuryOf(e));
   }
   if(!c.length) return null;
   const fav=new Set(S.favs);
-  const scored=c.map(e=>({e,s:(STAPLES.has(e.id)?5:0)+(fav.has(e.id)?8:0)+(compound&&e.m==='compound'?3:0)+(!compound&&e.m==='isolation'?1:0)+Math.random()*4}));
+  const scored=c.map(e=>({e,s:(STAPLES.has(e.id)?5:0)+(fav.has(e.id)?8:0)+(compound&&e.m==='compound'?3:0)+(!compound&&e.m==='isolation'?1:0)+((S.settings.injuries||[]).length&&['machine','cable'].includes(e.e)?2:0)+Math.random()*4}));
   scored.sort((a,b)=>b.s-a.s);
   return scored[0].e;
 }
@@ -128,7 +153,7 @@ function buildDay(name){
   slots=slots.slice(0,n);
   const used=new Set(), items=[];
   for(const sl of slots){const [m,c]=[sl.replace(' C',''),sl.endsWith(' C')];let e=pick(m,c,used);if(!e)for(const o of DAYS[name]){e=pick(o.replace(' C',''),false,used);if(e)break;}if(e){used.add(e.id);items.push(itemFor(e.id));}}
-  return {name,items};
+  return addSupport({name,items});
 }
 // Dan iz izbranih skupin: vaje se izmenjujejo med skupinami (npr. biceps, triceps, biceps ...), sestavljene najprej
 // Superserija privzeto samo za nasprotne mišice (biceps/triceps, prsi/hrbet); uporabnik jo vklopi/izklopi za vsak dan
@@ -143,8 +168,8 @@ function buildGroups(groups,ss){
   const n=S.settings.perDay, lists=groups.map(g=>[...GROUPS[g]]), slots=[];
   for(let k=0;slots.length<n&&k<n*3;k++){const l=lists[k%lists.length];const base=GROUPS[groups[k%lists.length]];slots.push({g:k%lists.length,sl:l.length?l.shift():base[slots.length%base.length].replace(' C','')});}
   const used=new Set(), items=[];
-  for(const {sl} of slots){const m=sl.replace(' C',''),c=sl.endsWith(' C');const e=pick(m,c,used);if(e){used.add(e.id);items.push(itemFor(e.id));}}
-  return {name:groups.join(' + '),groups:[...groups],ss:!!ss,items:applySS(items,groups,!!ss)};
+  for(const {sl} of slots){const m=sl.replace(' C',''),c=sl.endsWith(' C');let e=pick(m,c,used);if(!e)for(const g of groups){for(const o of GROUPS[g]){e=pick(o.replace(' C',''),false,used);if(e)break;}if(e)break;}if(e){used.add(e.id);items.push(itemFor(e.id));}}
+  return addSupport({name:groups.join(' + '),groups:[...groups],ss:!!ss,items:applySS(items,groups,!!ss)});
 }
 function splitDays(){
   const s=S.settings;let key=s.split;
@@ -153,7 +178,7 @@ function splitDays(){
   for(let i=0;i<s.days;i++) out.push(d[i%d.length]);
   return out;
 }
-function generatePlan(){
+function generatePlan(){supIdx=0;
   if(S.settings.split==='mine'){const md=S.settings.mydays;
     S.plan={days:Array.from({length:S.settings.days},(_,i)=>(g=>buildGroups(g,daySS(i,g)))(md[i]&&md[i].length?md[i]:PAIRS[i%PAIRS.length]))};S.dayIdx=0;S.current=null;save();return;}
   const names=splitDays(), count={};
@@ -211,7 +236,7 @@ function vTrening(){
     if(first)h+=`<div class="ss-label">Superset ${it.ss} · no rest between these two</div>`;
     h+=`<div class="card${inSS?(first?' ss-top':' ss-bottom'):''}"><div class="ex">${imgOf(e)}<div class="grow"><div class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</div>
       <div class="muted">${it.sets.filter(s=>!s.wu).length} × ${it.rmin}–${it.rmax} reps · ${it.rest}s rest</div>
-      ${sg.up?`<div class="hint">+${sg.inc} kg — you hit all reps last time</div>`:''}</div>
+      ${sg.up?`<div class="hint">+${sg.inc} kg — you hit all reps last time</div>`:''}${it.sup?`<div class="hint">Strengthens around your ${INJURIES[it.sup].l.toLowerCase()} — use light weight</div>`:''}${!it.sup&&injuryOf(e)?`<div class="warn">May stress your ${injuryOf(e).toLowerCase()} — tap ••• to swap</div>`:''}</div>
       <button class="icon" onclick="exMenu(${i})" aria-label="More">${DOTS}</button></div>
       ${S.settings.logSets?`<table class="sets"><tr><th>Set</th><th>Previous</th><th>kg</th><th>Reps</th><th></th></tr>
       ${it.sets.map((s,j)=>{const k=s.wu?-1:n++;const p=k>=0&&prev[k]?`${prev[k].w||0} × ${prev[k].r||0}`:'—';return `<tr class="${s.done?'done':''}${s.wu?' wu':''}"><td>${s.wu?'W':k+1}</td><td class="prev">${s.wu?'':p}</td><td><input type="number" inputmode="decimal" step="0.5" placeholder="0" value="${esc(s.w)}" onchange="setVal(${i},${j},'w',this.value)"></td>
@@ -286,7 +311,7 @@ function vPlan(){
       ${d.ss?'<span class="tag on">Superset</span>':''}${di===S.dayIdx%S.plan.days.length?'<span class="tag">next</span>':''}
       <button class="icon" onclick="sheet('Day',[${d.groups&&d.groups.length>1?`['${d.ss?'Turn superset off':'Make this day a superset'}','setDaySS(${di},${!d.ss})'],`:''}['Rebuild exercises','regenDay(${di})'],['Delete day','delDay(${di})','danger']])" aria-label="More">${DOTS}</button></div>`;
     d.items.forEach((it,ii)=>{const e=BYID[it.id]||{n:'?'};
-      h+=`<div class="plan-item">${imgOf(e)}<span class="nm"><span class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</span><br><span class="muted">${it.sets} × ${it.rmin}–${it.rmax} · ${it.rest}s rest</span></span>
+      h+=`<div class="plan-item">${imgOf(e)}<span class="nm"><span class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</span><br><span class="muted">${it.sets} × ${it.rmin}–${it.rmax} · ${it.rest}s rest${it.sup?' · injury support':''}</span></span>
       <button class="icon" onclick="planMenu(${di},${ii})" aria-label="More">${DOTS}</button></div>`;});
     h+=`<button class="link" onclick="planPick(${di},-1)">+ Add exercise</button></div>`;
   });
@@ -330,7 +355,7 @@ function vVaje(){pickCb=null;
 function renderList(){const r=filtered(),fav=new Set(S.favs),ex=new Set(S.excluded);const el=$(pickCb?'#pickList':'#exList');if(!el)return;
   el.innerHTML=`<div class="muted">Found: ${r.length}</div>`+r.slice(0,F.lim).map(e=>`<div class="item ex">${imgOf(e)}<div class="grow">
     <div class="ex-name" onclick="${pickCb?`choose('${esc(e.id)}')`:`showEx('${esc(e.id)}')`}">${fav.has(e.id)?'★ ':''}${ex.has(e.id)?'🚫 ':''}${esc(e.n)}</div>
-    <span class="tag">${esc(mus(e))}</span><span class="tag">${EQUIP[e.e]||esc(e.e)}</span><span class="tag">${LEVELS[e.l]||''}</span></div>
+    <span class="tag">${esc(mus(e))}</span><span class="tag">${EQUIP[e.e]||esc(e.e)}</span><span class="tag">${LEVELS[e.l]||''}</span>${injuryOf(e)?`<span class="tag warn-tag">Avoid: ${injuryOf(e)}</span>`:''}</div>
     ${pickCb?`<button class="sm pri" onclick="choose('${esc(e.id)}')">Select</button>`:''}</div>`).join('')+
     (r.length>F.lim?`<button onclick="F.lim+=60;renderList()">Show more</button>`:'');}
 function picker(cb){F.lim=60;openModal(`<h2>Choose an exercise</h2>${filtersHtml()}<div class="list" id="pickList" style="margin-top:10px"></div>`);pickCb=cb;renderList();}
@@ -410,6 +435,10 @@ function vNast(){const s=S.settings;
   const radio=(k,obj)=>Object.entries(obj).map(([v,l])=>`<label class="chk"><input type="radio" name="${k}" ${String(s[k])===String(v)?'checked':''} onchange="setS('${k}','${v}')">${typeof l==='object'?l.l:l}</label>`).join('');
   $('#view').innerHTML=`<div class="card"><h2 class="title">Settings</h2>
   <div class="field"><b>About you</b>${radio('sex',Object.fromEntries(Object.entries(PROFILES).map(([k,v])=>[k,v.l])))}${s.sex?`<div class="muted">${PROFILES[s.sex].note}</div>`:'<div class="muted">Choose to get a plan tailored for you.</div>'}</div>
+  <div class="field"><b>Injuries or pain</b>${Object.entries(INJURIES).map(([k,v])=>`<label class="chk"><input type="checkbox" ${(s.injuries||[]).includes(k)?'checked':''} onchange="tglInj('${k}',this.checked)">${v.l}</label>`).join('')}
+    <div class="muted">Exercises that load these areas won't be suggested, and safer machine and cable exercises are preferred. Tap Build plan after changing.</div>
+    <label class="chk"><input type="checkbox" ${s.rehab!==false?'checked':''} onchange="S.settings.rehab=this.checked;save()">Add one light strengthening exercise for the injured area to each workout</label>
+    <div class="muted">This is not medical advice — follow your doctor or physio and stop if anything hurts.</div></div>
   <div class="field"><b>Goal</b>${radio('goal',GOALS)}<div class="muted">Choosing a goal sets sets, reps and rest (you can change them below).</div></div>
   <div class="field"><b>Workouts per week</b>${radio('days',{2:'2',3:'3',4:'4',5:'5',6:'6',7:'7 (every day)'})}</div>
   <div class="field"><b>Training split</b>${radio('split',Object.fromEntries(Object.entries(SPLITS).map(([k,v])=>[k,v.l])))}
@@ -435,6 +464,7 @@ function vNast(){const s=S.settings;
    <p class="muted">Favorites: ${S.favs.length} · excluded: ${S.excluded.length} ${S.excluded.length?`<button class="sm" onclick="S.excluded=[];save();render()">Clear excluded</button>`:''} · my exercises: ${S.custom.length}</p></div>
   <div class="card muted">Exercise database (${window.EXERCISES.length} exercises, images and instructions): <a style="color:var(--acc)" href="https://github.com/yuhonas/free-exercise-db" target="_blank">free-exercise-db</a>, license: Unlicense (public domain). Muscle illustrations: <a href="https://github.com/giavinh79/react-body-highlighter" target="_blank">react-body-highlighter</a> (MIT).<div class="credit">Developed by <b>Maree</b></div></div>`;
 }
+function tglInj(k,on){const a=S.settings.injuries=S.settings.injuries||[];const j=a.indexOf(k);if(on&&j<0)a.push(k);if(!on&&j>=0)a.splice(j,1);save();}
 function tglDay(i,g,on){const md=S.settings.mydays;while(md.length<=i)md.push([]);const a=md[i],j=a.indexOf(g);if(on&&j<0)a.push(g);if(!on&&j>=0)a.splice(j,1);save();}
 function setS(k,v){const s=S.settings;
   if(k==='sex'){s.sex=v;const p=PROFILES[v];

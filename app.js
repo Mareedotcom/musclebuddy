@@ -72,7 +72,7 @@ const STAPLES = new Set(['Barbell_Bench_Press_-_Medium_Grip','Barbell_Incline_Be
 
 // ---------- stanje ----------
 const DEF = {settings:{goal:'masa',days:5,split:'auto',equip:[...PRESETS['Gym (all)']],level:'intermediate',
-  perDay:6,sets:3,rmin:8,rmax:12,rest:90,timer:true,superset:true,focus:[],mydays:PAIRS.map(p=>[...p])},
+  perDay:6,sets:3,rmin:8,rmax:12,rest:90,timer:true,trackTime:true,logSets:true,superset:true,focus:[],mydays:PAIRS.map(p=>[...p])},
   plan:null,dayIdx:0,current:null,log:[],favs:[],excluded:[],custom:[],bw:[]};
 let S = load();
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s)return Object.assign(structuredClone(DEF),s,{settings:Object.assign({},DEF.settings,s.settings)});}catch(e){}return structuredClone(DEF);}
@@ -196,7 +196,7 @@ function vTrening(){
   const dstr=new Date(c.date+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
   let h=`<section class="hero"><div class="grow"><div class="eyebrow">${dstr}</div><h2 class="title">${esc(c.day)}</h2>
     <div class="muted">${c.items.length} exercises · ${[...pm].slice(0,4).map(m=>MUSCLES[m]||m).join(', ')}</div>
-    <div class="row" style="margin-top:12px">${c.start?`<span class="pill" id="elapsed">${fmtT(Date.now()-c.start)}</span>`:`<button class="pill startbtn" onclick="S.current.start=Date.now();save();render()">▶ Start timer</button>`}<select class="chip-select" onchange="switchDay(+this.value)">${opts}</select></div></div>
+    <div class="row" style="margin-top:12px">${!S.settings.trackTime?'':c.start?`<span class="pill" id="elapsed">${fmtT(Date.now()-c.start)}</span>`:`<button class="pill startbtn" onclick="S.current.start=Date.now();save();render()">▶ Start timer</button>`}<select class="chip-select" onchange="switchDay(+this.value)">${opts}</select></div></div>
     <div class="heromap">${bodySvg([...pm],[...sm],'body')}</div></section>`;
   c.items.forEach((it,i)=>{
     const e=BYID[it.id]||{n:'(unknown exercise)',p:[]};const last=lastOf(it.id);const sg=sugg(it.id,it.rmax);let n=0;const prev=last?last.sets:[];
@@ -206,11 +206,11 @@ function vTrening(){
       <div class="muted">${it.sets.filter(s=>!s.wu).length} × ${it.rmin}–${it.rmax} reps · ${it.rest}s rest</div>
       ${sg.up?`<div class="hint">+${sg.inc} kg — you hit all reps last time</div>`:''}</div>
       <button class="icon" onclick="exMenu(${i})" aria-label="More">${DOTS}</button></div>
-      <table class="sets"><tr><th>Set</th><th>Previous</th><th>kg</th><th>Reps</th><th></th></tr>
+      ${S.settings.logSets?`<table class="sets"><tr><th>Set</th><th>Previous</th><th>kg</th><th>Reps</th><th></th></tr>
       ${it.sets.map((s,j)=>{const k=s.wu?-1:n++;const p=k>=0&&prev[k]?`${prev[k].w||0} × ${prev[k].r||0}`:'—';return `<tr class="${s.done?'done':''}${s.wu?' wu':''}"><td>${s.wu?'W':k+1}</td><td class="prev">${s.wu?'':p}</td><td><input type="number" inputmode="decimal" step="0.5" placeholder="0" value="${esc(s.w)}" onchange="setVal(${i},${j},'w',this.value)"></td>
         <td><input type="number" inputmode="numeric" placeholder="${it.rmax}" value="${esc(s.r)}" onchange="setVal(${i},${j},'r',this.value)"></td>
         <td><input type="checkbox" ${s.done?'checked':''} onchange="tick(${i},${j},this.checked)"></td></tr>`;}).join('')}</table>
-      <button class="link" onclick="addSet(${i})">+ Add set</button>
+      <button class="link" onclick="addSet(${i})">+ Add set</button>`:''}
       ${it.note?`<div class="note-show" onclick="editNote(${i})">${esc(it.note)}</div>`:last&&last.note?`<div class="note-show old" onclick="editNote(${i})">Last note: ${esc(last.note)}</div>`:''}</div>`;
   });
   h+=`<button class="ghost-wide" onclick="pickCur(-1)">+ Add exercise</button>
@@ -237,7 +237,7 @@ function setVal(i,j,k,v){S.current.items[i].sets[j][k]=v;save();}
 function tick(i,j,v){const s=S.current.items[i].sets[j];s.done=v;if(v&&!s.r)s.r=String(S.current.items[i].rmax);
   if(v&&S.current.items[i].sets[j+1]&&!S.current.items[i].sets[j+1].w)S.current.items[i].sets[j+1].w=s.w;save();render();if(!v)return;const p=partnerOf(i);
   if(p>i){stopTimer();toast('Now: '+((BYID[S.current.items[p].id]||{}).n||'next exercise')+' — no rest');}
-  else if(S.settings.timer)startTimer(S.current.items[i].rest);}
+  else if(S.settings.timer&&S.settings.trackTime)startTimer(S.current.items[i].rest);}
 function partnerOf(i){const a=S.current.items,it=a[i];if(it.ss==null)return -1;if(a[i+1]&&a[i+1].ss===it.ss)return i+1;if(a[i-1]&&a[i-1].ss===it.ss)return i-1;return -1;}
 let toastT;function toast(t){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';document.body.appendChild(el);}el.textContent=t;el.className='show';clearTimeout(toastT);toastT=setTimeout(()=>el.className='',2600);}
 function addSet(i){const s=S.current.items[i].sets;s.push({w:s.length?s[s.length-1].w:'',r:'',done:false});save();render();}
@@ -248,15 +248,17 @@ function delCur(i){S.current.items.splice(i,1);save();render();}
 function pickCur(i){picker(id=>{const st=S.settings;const sets=Array.from({length:st.sets},()=>({w:lastW(id),r:'',done:false}));
   if(i<0)S.current.items.push({id,sets,rmin:st.rmin,rmax:st.rmax,rest:st.rest});else{S.current.items[i].id=id;S.current.items[i].sets=sets;}save();render();});}
 function finish(){
-  const c=S.current;const done=c.items.filter(it=>it.sets.some(s=>s.done));
+  const c=S.current;
+  if(!S.settings.logSets)c.items.forEach(it=>it.sets.forEach(s=>{if(!s.wu)s.done=true;}));
+  const done=c.items.filter(it=>it.sets.some(s=>s.done));
   if(!done.length&&!confirm('No sets are checked. Finish anyway?'))return;
   const prs=[];let vol=0,sets=0;
   for(const it of done){const prev=bestOf(it.id),now={e:0,w:0};for(const s of work(it.sets)){vol+=(+s.w||0)*(+s.r||0);sets++;now.e=Math.max(now.e,e1rm(s.w,s.r));now.w=Math.max(now.w,+s.w||0);}
     const nm=(BYID[it.id]||{}).n;if(prev.e>0&&now.w>prev.w)prs.push(`${nm}: heaviest weight ${now.w} kg`);else if(prev.e>0&&now.e>prev.e+0.01)prs.push(`${nm}: est. 1RM ${now.e.toFixed(1)} kg`);}
-  const dur=Date.now()-(c.start||Date.now());
+  const dur=c.start?Date.now()-c.start:0;
   S.log.push({date:c.date,day:c.day,dur,vol:Math.round(vol),prs,items:c.items.map(it=>({id:it.id,name:(BYID[it.id]||{}).n,sets:it.sets,note:it.note||''}))});
   S.dayIdx=(c.dayIdx+1)%S.plan.days.length;S.current=null;save();stopTimer();go('dnevnik');
-  openModal(`<h2>Workout complete</h2><div class="stats"><div><b>${fmtT(dur)}</b><span>duration</span></div><div><b>${Math.round(vol).toLocaleString()} kg</b><span>volume</span></div><div><b>${sets}</b><span>sets</span></div><div><b>${streak()}</b><span>week streak</span></div></div>
+  openModal(`<h2>Workout complete</h2><div class="stats">${c.start?`<div><b>${fmtT(dur)}</b><span>duration</span></div>`:''}${vol?`<div><b>${Math.round(vol).toLocaleString()} kg</b><span>volume</span></div>`:''}<div><b>${sets}</b><span>sets</span></div><div><b>${streak()}</b><span>week streak</span></div></div>
     ${prs.length?`<h3>New personal records</h3>${prs.map(x=>`<div>🏆 ${esc(x)}</div>`).join('')}`:'<p class="muted">Keep going — records come with consistency.</p>'}`);
 }
 
@@ -414,7 +416,9 @@ function vNast(){const s=S.settings;
     <span>Sets</span><input type="number" min="1" max="10" value="${s.sets}" onchange="setS('sets',this.value)">
     <span>Reps</span><input type="number" min="1" value="${s.rmin}" onchange="setS('rmin',this.value)">–<input type="number" min="1" value="${s.rmax}" onchange="setS('rmax',this.value)">
     <span>Rest (s)</span><input type="number" min="0" step="15" value="${s.rest}" onchange="setS('rest',this.value)"></div>
-    <label class="chk"><input type="checkbox" ${s.timer?'checked':''} onchange="S.settings.timer=this.checked;save()">Automatic rest timer after each set</label>
+    <label class="chk"><input type="checkbox" ${s.trackTime?'checked':''} onchange="S.settings.trackTime=this.checked;save();render()">Use timers (workout timer and rest timer)</label>
+    ${s.trackTime?`<label class="chk"><input type="checkbox" ${s.timer?'checked':''} onchange="S.settings.timer=this.checked;save()">Automatic rest timer after each set</label>`:''}
+    <label class="chk"><input type="checkbox" ${s.logSets?'checked':''} onchange="S.settings.logSets=this.checked;save()">Log weight and reps for each set (off = just tap Finish workout)</label>
     <label class="chk"><input type="checkbox" ${s.superset?'checked':''} onchange="S.settings.superset=this.checked;save()">Supersets: pair the day's two muscle groups, rest only after each pair</label></div>
   <button class="pri" onclick="if(!S.plan||confirm('Build a new plan with these settings? The current plan will be replaced (your log stays).')){generatePlan();go('plan');}">Build plan</button></div>
   <div class="card"><h3>Backup</h3><div class="muted">Your data is stored only in this browser. Make a backup now and then.</div>

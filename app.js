@@ -66,7 +66,7 @@ const STAPLES = new Set(['Barbell_Bench_Press_-_Medium_Grip','Barbell_Incline_Be
 
 // ---------- stanje ----------
 const DEF = {settings:{goal:'masa',days:5,split:'auto',equip:[...PRESETS['Gym (all)']],level:'intermediate',
-  perDay:6,sets:3,rmin:8,rmax:12,rest:90,timer:true,focus:[],mydays:PAIRS.map(p=>[...p])},
+  perDay:6,sets:3,rmin:8,rmax:12,rest:90,timer:true,superset:true,focus:[],mydays:PAIRS.map(p=>[...p])},
   plan:null,dayIdx:0,current:null,log:[],favs:[],excluded:[],custom:[],bw:[]};
 let S = load();
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s)return Object.assign(structuredClone(DEF),s,{settings:Object.assign({},DEF.settings,s.settings)});}catch(e){}return structuredClone(DEF);}
@@ -130,6 +130,7 @@ function buildGroups(groups){
   for(let k=0;slots.length<n&&k<n*3;k++){const l=lists[k%lists.length];const base=GROUPS[groups[k%lists.length]];slots.push({g:k%lists.length,sl:l.length?l.shift():base[slots.length%base.length].replace(' C','')});}
   const used=new Set(), items=[];
   for(const {sl} of slots){const m=sl.replace(' C',''),c=sl.endsWith(' C');const e=pick(m,c,used);if(e){used.add(e.id);items.push(itemFor(e.id));}}
+  if(S.settings.superset&&groups.length>1)items.forEach((it,k)=>{if(k%2===0&&items[k+1])it.ss=items[k+1].ss=k/2+1;});
   return {name:groups.join(' + '),groups:[...groups],items};
 }
 function splitDays(){
@@ -193,7 +194,9 @@ function vTrening(){
     <div class="heromap">${bodySvg([...pm],[...sm],'body')}</div></section>`;
   c.items.forEach((it,i)=>{
     const e=BYID[it.id]||{n:'(unknown exercise)',p:[]};const last=lastOf(it.id);const sg=sugg(it.id,it.rmax);let n=0;const prev=last?last.sets:[];
-    h+=`<div class="card"><div class="ex">${imgOf(e)}<div class="grow"><div class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</div>
+    const pi=partnerOf(i), first=pi>i, inSS=pi>=0;
+    if(first)h+=`<div class="ss-label">Superset ${it.ss} · no rest between these two</div>`;
+    h+=`<div class="card${inSS?(first?' ss-top':' ss-bottom'):''}"><div class="ex">${imgOf(e)}<div class="grow"><div class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</div>
       <div class="muted">${it.sets.filter(s=>!s.wu).length} × ${it.rmin}–${it.rmax} reps · ${it.rest}s rest</div>
       ${sg.up?`<div class="hint">+${sg.inc} kg — you hit all reps last time</div>`:''}</div>
       <button class="icon" onclick="exMenu(${i})" aria-label="More">${DOTS}</button></div>
@@ -226,7 +229,11 @@ function calcPlates(){let side=((+$('#pT').value||0)-(+$('#pB').value||0))/2;if(
 function switchDay(i){S.dayIdx=i;S.current=null;render();}
 function setVal(i,j,k,v){S.current.items[i].sets[j][k]=v;save();}
 function tick(i,j,v){const s=S.current.items[i].sets[j];s.done=v;if(v&&!s.r)s.r=String(S.current.items[i].rmax);
-  if(v&&S.current.items[i].sets[j+1]&&!S.current.items[i].sets[j+1].w)S.current.items[i].sets[j+1].w=s.w;save();render();if(v&&S.settings.timer)startTimer(S.current.items[i].rest);}
+  if(v&&S.current.items[i].sets[j+1]&&!S.current.items[i].sets[j+1].w)S.current.items[i].sets[j+1].w=s.w;save();render();if(!v)return;const p=partnerOf(i);
+  if(p>i){stopTimer();toast('Now: '+((BYID[S.current.items[p].id]||{}).n||'next exercise')+' — no rest');}
+  else if(S.settings.timer)startTimer(S.current.items[i].rest);}
+function partnerOf(i){const a=S.current.items,it=a[i];if(it.ss==null)return -1;if(a[i+1]&&a[i+1].ss===it.ss)return i+1;if(a[i-1]&&a[i-1].ss===it.ss)return i-1;return -1;}
+let toastT;function toast(t){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';document.body.appendChild(el);}el.textContent=t;el.className='show';clearTimeout(toastT);toastT=setTimeout(()=>el.className='',2600);}
 function addSet(i){const s=S.current.items[i].sets;s.push({w:s.length?s[s.length-1].w:'',r:'',done:false});save();render();}
 function delSet(i){S.current.items[i].sets.pop();save();render();}
 function swapCur(i){swapItem(S.current.items,i);S.current.items[i].sets.forEach(s=>{s.w=lastW(S.current.items[i].id);s.done=false;s.r='';});save();render();}
@@ -400,7 +407,8 @@ function vNast(){const s=S.settings;
     <span>Sets</span><input type="number" min="1" max="10" value="${s.sets}" onchange="setS('sets',this.value)">
     <span>Reps</span><input type="number" min="1" value="${s.rmin}" onchange="setS('rmin',this.value)">–<input type="number" min="1" value="${s.rmax}" onchange="setS('rmax',this.value)">
     <span>Rest (s)</span><input type="number" min="0" step="15" value="${s.rest}" onchange="setS('rest',this.value)"></div>
-    <label class="chk"><input type="checkbox" ${s.timer?'checked':''} onchange="S.settings.timer=this.checked;save()">Automatic rest timer after each set</label></div>
+    <label class="chk"><input type="checkbox" ${s.timer?'checked':''} onchange="S.settings.timer=this.checked;save()">Automatic rest timer after each set</label>
+    <label class="chk"><input type="checkbox" ${s.superset?'checked':''} onchange="S.settings.superset=this.checked;save()">Supersets: pair the day's two muscle groups, rest only after each pair</label></div>
   <button class="pri" onclick="if(!S.plan||confirm('Build a new plan with these settings? The current plan will be replaced (your log stays).')){generatePlan();go('plan');}">Build plan</button></div>
   <div class="card"><h3>Backup</h3><div class="muted">Your data is stored only in this browser. Make a backup now and then.</div>
    <div class="row" style="margin-top:8px"><button onclick="exportData()">Export</button><label class="btn">Import<input type="file" accept=".json" hidden onchange="importData(this.files[0])"></label>

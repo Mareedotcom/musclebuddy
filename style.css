@@ -142,3 +142,8 @@ svg.chart{width:100%;height:170px;background:var(--card2);border-radius:14px;mar
 .daylbl{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut);font-weight:650;margin-bottom:4px}
 label.chk.sm{padding:6px 11px;font-size:13px;background:var(--card3)}
 label.chk.sm:has(input:checked){background:var(--acc)}
+.ss-label{font-size:11.5px;text-transform:uppercase;letter-spacing:.09em;color:var(--acc);font-weight:700;margin:18px 4px 6px}
+.card.ss-top{border-bottom-left-radius:6px;border-bottom-right-radius:6px;margin-bottom:3px;box-shadow:inset 3px 0 0 var(--acc)}
+.card.ss-bottom{border-top-left-radius:6px;border-top-right-radius:6px;box-shadow:inset 3px 0 0 var(--acc)}
+#toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--acc);color:var(--acc-ink);font-weight:700;padding:12px 20px;border-radius:999px;z-index:6;transition:all .25s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)}

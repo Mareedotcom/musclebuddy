@@ -1,0 +1,329 @@
+// Fitnes aplikacija — vse se shranjuje lokalno v brskalniku (localStorage).
+// Baza vaj: free-exercise-db (github.com/yuhonas/free-exercise-db), Unlicense (javna domena).
+'use strict';
+const IMG = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
+const KEY = 'fitnes-v1';
+
+const MUSCLES = {chest:'Chest',shoulders:'Shoulders',triceps:'Triceps',biceps:'Biceps',lats:'Lats',
+  'middle back':'Middle back','lower back':'Lower back',traps:'Traps',quadriceps:'Quads',
+  hamstrings:'Hamstrings',glutes:'Glutes',calves:'Calves',abdominals:'Abs',forearms:'Forearms',
+  adductors:'Adductors',abductors:'Abductors',neck:'Neck'};
+const EQUIP = {barbell:'Barbell',dumbbell:'Dumbbells',cable:'Cables',machine:'Machines',
+  kettlebells:'Kettlebell','e-z curl bar':'EZ bar','body only':'Bodyweight',bands:'Bands',
+  'medicine ball':'Medicine ball','exercise ball':'Exercise ball','foam roll':'Foam roller','other':'Other'};
+const LEVELS = {beginner:'Beginner',intermediate:'Intermediate',expert:'Advanced'};
+const CATS = {strength:'Strength',powerlifting:'Powerlifting','olympic weightlifting':'Olympic lifting',
+  strongman:'Strongman',plyometrics:'Plyometrics',cardio:'Cardio',stretching:'Stretching'};
+const GOALS = {
+  masa:{l:'Muscle gain',sets:3,rmin:8,rmax:12,rest:90},
+  moc:{l:'Strength',sets:5,rmin:3,rmax:6,rest:180},
+  hujsanje:{l:'Fat loss',sets:3,rmin:12,rmax:15,rest:45},
+  kondicija:{l:'Conditioning',sets:3,rmin:15,rmax:20,rest:30}};
+const PRESETS = {
+  'Gym (all)':['barbell','dumbbell','cable','machine','kettlebells','e-z curl bar','body only','bands'],
+  'Home with weights':['dumbbell','kettlebells','body only'],
+  'No equipment':['body only'],
+  'Bands + bar':['bands','body only']};
+// Mišične "reže" za vsak tip dneva (C = sestavljena vaja)
+const DAYS = {
+  'Full body':['chest C','lats C','quadriceps C','hamstrings C','shoulders C','middle back','biceps','triceps','abdominals'],
+  'Upper body':['chest C','lats C','shoulders C','middle back C','chest','biceps','triceps','shoulders'],
+  'Lower body':['quadriceps C','hamstrings C','glutes C','quadriceps','hamstrings','calves','abdominals'],
+  'Push':['chest C','shoulders C','chest C','chest','shoulders','triceps','triceps'],
+  'Pull':['lats C','middle back C','lats','middle back','traps','biceps','biceps'],
+  'Legs':['quadriceps C','hamstrings C','quadriceps','glutes','hamstrings','calves','abdominals'],
+  'Chest':['chest C','chest C','chest','chest','triceps','triceps'],
+  'Back':['lats C','middle back C','lats','middle back','lower back','traps'],
+  'Shoulders':['shoulders C','shoulders','shoulders','shoulders','traps','abdominals'],
+  'Arms':['biceps','triceps','biceps','triceps','biceps','triceps','forearms']};
+const SPLITS = {
+  auto:{l:'Automatic (based on days)'},
+  fb:{l:'Full body',d:['Full body']},
+  ul:{l:'Upper / Lower',d:['Upper body','Lower body']},
+  ppl:{l:'Push / Pull / Legs',d:['Push','Pull','Legs']},
+  pplul:{l:'Push / Pull / Legs + Upper / Lower',d:['Push','Pull','Legs','Upper body','Lower body']},
+  bro:{l:'Body part split (Chest, Back, Legs, Shoulders, Arms)',d:['Chest','Back','Legs','Shoulders','Arms']}};
+// Znane osnovne vaje dobijo prednost pri sestavljanju treninga
+const STAPLES = new Set(['Barbell_Bench_Press_-_Medium_Grip','Barbell_Incline_Bench_Press_-_Medium_Grip','Dumbbell_Bench_Press',
+ 'Machine_Bench_Press','Dumbbell_Flyes','Incline_Dumbbell_Flyes','Butterfly','Flat_Bench_Cable_Flyes','Pushups','Dips_-_Chest_Version',
+ 'Barbell_Squat','Front_Barbell_Squat','Leg_Press','Dumbbell_Squat','Bodyweight_Squat','Barbell_Lunge','Dumbbell_Lunges','Bodyweight_Walking_Lunge',
+ 'Leg_Extensions','Barbell_Deadlift','Romanian_Deadlift','Stiff-Legged_Dumbbell_Deadlift','Lying_Leg_Curls','Seated_Leg_Curl','Ball_Leg_Curl',
+ 'Barbell_Hip_Thrust','Standing_Calf_Raises','Seated_Calf_Raise','Standing_Dumbbell_Calf_Raise','Pullups','Chin-Up','Band_Assisted_Pull-Up',
+ 'Wide-Grip_Lat_Pulldown','Close-Grip_Front_Lat_Pulldown','Bent_Over_Barbell_Row','Bent_Over_Two-Dumbbell_Row','Inverted_Row','Elevated_Cable_Rows',
+ 'Seated_Cable_Rows','One-Arm_Dumbbell_Row','Face_Pull','Barbell_Shoulder_Press','Dumbbell_Shoulder_Press','Side_Lateral_Raise',
+ 'Lateral_Raise_-_With_Bands','Reverse_Flyes','Barbell_Curl','Dumbbell_Bicep_Curl','Alternate_Hammer_Curl','Hammer_Curls','Concentration_Curls',
+ 'Triceps_Pushdown','Triceps_Pushdown_-_Rope_Attachment','Dips_-_Triceps_Version','Bench_Dips','Close-Grip_Barbell_Bench_Press','EZ-Bar_Skullcrusher',
+ 'Push-Ups_-_Close_Triceps_Position','Barbell_Shrug','Dumbbell_Shrug','Crunches','Plank','Cable_Crunch','Hanging_Leg_Raise','Hyperextensions_(Back_Extensions)']);
+
+// ---------- stanje ----------
+const DEF = {settings:{goal:'masa',days:5,split:'auto',equip:[...PRESETS['Gym (all)']],level:'intermediate',
+  perDay:6,sets:3,rmin:8,rmax:12,rest:90,timer:true,focus:[]},
+  plan:null,dayIdx:0,current:null,log:[],favs:[],excluded:[],custom:[]};
+let S = load();
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s)return Object.assign(structuredClone(DEF),s,{settings:Object.assign({},DEF.settings,s.settings)});}catch(e){}return structuredClone(DEF);}
+function save(){localStorage.setItem(KEY,JSON.stringify(S));}
+
+const ALL = () => window.EXERCISES.concat(S.custom);
+let BYID = {};
+function index(){BYID={};for(const e of ALL())BYID[e.id]=e;}
+index();
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => new Date().toISOString().slice(0,10);
+const imgOf = e => e && e.img && e.img[0] ? `<img loading="lazy" src="${IMG+e.img[0]}" onerror="this.outerHTML='<div class=noimg>🏋️</div>'">` : '<div class="noimg">🏋️</div>';
+const mus = e => (e.p||[]).map(m=>MUSCLES[m]||m).join(', ');
+
+// ---------- generator ----------
+function allowedLevels(){return {beginner:['beginner'],intermediate:['beginner','intermediate'],expert:['beginner','intermediate','expert']}[S.settings.level];}
+function candidates(muscle, used){
+  const lv=allowedLevels(), eq=new Set(S.settings.equip), ex=new Set(S.excluded);
+  return ALL().filter(e=>e.p.includes(muscle)&&['strength','powerlifting'].includes(e.c)&&eq.has(e.e)&&lv.includes(e.l)&&!ex.has(e.id)&&!used.has(e.id));
+}
+function pick(muscle, compound, used){
+  let c=candidates(muscle,used);
+  if(!c.length){ // sprosti stopnjo, če ni zadetkov
+    c=ALL().filter(e=>e.p.includes(muscle)&&S.settings.equip.includes(e.e)&&!S.excluded.includes(e.id)&&!used.has(e.id)&&e.c!=='stretching');
+  }
+  if(!c.length) return null;
+  const fav=new Set(S.favs);
+  const scored=c.map(e=>({e,s:(STAPLES.has(e.id)?5:0)+(fav.has(e.id)?8:0)+(compound&&e.m==='compound'?3:0)+(!compound&&e.m==='isolation'?1:0)+Math.random()*4}));
+  scored.sort((a,b)=>b.s-a.s);
+  return scored[0].e;
+}
+function itemFor(id){const s=S.settings;return {id,sets:s.sets,rmin:s.rmin,rmax:s.rmax,rest:s.rest};}
+function buildDay(name){
+  let slots=[...DAYS[name]];
+  // dodatni poudarek na izbranih mišicah
+  for(const f of S.settings.focus) if(slots.some(x=>x.startsWith(f))) slots.splice(2,0,f);
+  const n=S.settings.perDay;
+  while(slots.length<n) slots.push(slots[slots.length%DAYS[name].length].replace(' C',''));
+  slots=slots.slice(0,n);
+  const used=new Set(), items=[];
+  for(const sl of slots){const [m,c]=[sl.replace(' C',''),sl.endsWith(' C')];let e=pick(m,c,used);if(!e)for(const o of DAYS[name]){e=pick(o.replace(' C',''),false,used);if(e)break;}if(e){used.add(e.id);items.push(itemFor(e.id));}}
+  return {name,items};
+}
+function splitDays(){
+  const s=S.settings;let key=s.split;
+  if(key==='auto') key = s.days<=3?'fb':s.days===4?'ul':s.days===5?'pplul':'ppl';
+  const d=SPLITS[key].d, out=[];
+  for(let i=0;i<s.days;i++) out.push(d[i%d.length]);
+  return out;
+}
+function generatePlan(){
+  const names=splitDays(), count={};
+  S.plan={days:names.map(n=>{count[n]=(count[n]||0)+1;const d=buildDay(n);if(names.filter(x=>x===n).length>1)d.name=n+' '+'ABCD'[count[n]-1];return d;})};
+  S.dayIdx=0;S.current=null;save();
+}
+function swapItem(list,i){
+  const e=BYID[list[i].id]; if(!e) return;
+  const used=new Set(list.map(x=>x.id));
+  const m=e.p[0], c=candidates(m,used).filter(x=>x.e!==undefined);
+  if(!c.length) return alert('No other matching exercise for this muscle with your equipment.');
+  const fav=new Set(S.favs);
+  c.sort((a,b)=>((STAPLES.has(b.id)?3:0)+(fav.has(b.id)?5:0)+Math.random()*5)-((STAPLES.has(a.id)?3:0)+(fav.has(a.id)?5:0)+Math.random()*5));
+  list[i].id=c[0].id;
+}
+
+// ---------- trenutni trening ----------
+function startCurrent(){
+  const d=S.plan.days[S.dayIdx%S.plan.days.length];
+  S.current={date:today(),day:d.name,dayIdx:S.dayIdx,items:d.items.map(it=>({...it,sets:Array.from({length:it.sets},()=>({w:lastW(it.id),r:'',done:false}))}))};
+  save();
+}
+function lastOf(id){for(let i=S.log.length-1;i>=0;i--){const it=S.log[i].items.find(x=>x.id===id);if(it){const d=it.sets.filter(s=>s.done);if(d.length)return {date:S.log[i].date,sets:d};}}return null;}
+function lastW(id){const l=lastOf(id);return l?l.sets[0].w:'';}
+
+// ---------- pogledi ----------
+let tab='trening';
+function go(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.tab===t));render();window.scrollTo(0,0);}
+function render(){({trening:vTrening,plan:vPlan,vaje:vVaje,dnevnik:vDnevnik,nastavitve:vNast})[tab]();}
+
+function vTrening(){
+  if(!S.plan){$('#view').innerHTML=`<div class="card"><h2>Welcome! 👋</h2><p>First open <b>Settings</b>, choose your goal, equipment and workouts per week, then tap <b>Build plan</b>.</p>
+    <button class="pri" onclick="generatePlan();go('trening')">Build a plan with default settings</button> <button onclick="go('nastavitve')">Settings</button></div>`;return;}
+  if(!S.current) startCurrent();
+  const c=S.current;
+  const opts=S.plan.days.map((d,i)=>`<option value="${i}" ${i===c.dayIdx%S.plan.days.length?'selected':''}>${i+1}. ${esc(d.name)}</option>`).join('');
+  let h=`<div class="card"><div class="row"><h2 class="grow">Today's workout</h2><select onchange="switchDay(+this.value)">${opts}</select></div>
+    <div class="muted">${c.date} · ${c.items.length} exercises · goal: ${GOALS[S.settings.goal].l}</div></div>`;
+  c.items.forEach((it,i)=>{
+    const e=BYID[it.id]||{n:'(unknown exercise)',p:[]};const last=lastOf(it.id);
+    h+=`<div class="card"><div class="ex">${imgOf(e)}<div class="grow"><div class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</div>
+      <div class="muted">${esc(mus(e))} · ${it.rmin}–${it.rmax} reps · rest ${it.rest}s</div>
+      ${last?`<div class="muted">Last time (${last.date}): ${last.sets.map(s=>`${s.w||0}kg×${s.r||0}`).join(', ')}</div>`:''}</div></div>
+      <table class="sets"><tr><th>Set</th><th>kg</th><th>Reps</th><th>✓</th></tr>
+      ${it.sets.map((s,j)=>`<tr class="${s.done?'done':''}"><td>${j+1}</td><td><input type="number" inputmode="decimal" step="0.5" value="${esc(s.w)}" onchange="setVal(${i},${j},'w',this.value)"></td>
+        <td><input type="number" inputmode="numeric" placeholder="${it.rmax}" value="${esc(s.r)}" onchange="setVal(${i},${j},'r',this.value)"></td>
+        <td><input type="checkbox" ${s.done?'checked':''} onchange="tick(${i},${j},this.checked)"></td></tr>`).join('')}</table>
+      <div class="row" style="margin-top:8px"><button class="sm" onclick="addSet(${i})">+ set</button><button class="sm" onclick="delSet(${i})">− set</button>
+      <button class="sm" onclick="swapCur(${i})">🔀 Swap</button><button class="sm" onclick="pickCur(${i})">🔎 Choose</button>
+      <button class="sm" onclick="moveCur(${i},-1)">↑</button><button class="sm" onclick="moveCur(${i},1)">↓</button><button class="sm danger" onclick="delCur(${i})">Remove</button></div></div>`;
+  });
+  h+=`<div class="row"><button onclick="pickCur(-1)">+ Add exercise</button><button onclick="if(confirm('Reset today's workout to the plan?')){S.current=null;render();}">↺ Reset</button>
+    <span class="grow"></span><button class="pri" onclick="finish()">✅ Finish workout</button></div>`;
+  $('#view').innerHTML=h;
+}
+function switchDay(i){S.dayIdx=i;S.current=null;render();}
+function setVal(i,j,k,v){S.current.items[i].sets[j][k]=v;save();}
+function tick(i,j,v){const s=S.current.items[i].sets[j];s.done=v;if(v&&!s.r)s.r=String(S.current.items[i].rmax);
+  if(v&&S.current.items[i].sets[j+1]&&!S.current.items[i].sets[j+1].w)S.current.items[i].sets[j+1].w=s.w;save();render();if(v&&S.settings.timer)startTimer(S.current.items[i].rest);}
+function addSet(i){const s=S.current.items[i].sets;s.push({w:s.length?s[s.length-1].w:'',r:'',done:false});save();render();}
+function delSet(i){S.current.items[i].sets.pop();save();render();}
+function swapCur(i){swapItem(S.current.items,i);S.current.items[i].sets.forEach(s=>{s.w=lastW(S.current.items[i].id);s.done=false;s.r='';});save();render();}
+function moveCur(i,d){const a=S.current.items,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];save();render();}
+function delCur(i){S.current.items.splice(i,1);save();render();}
+function pickCur(i){picker(id=>{const st=S.settings;const sets=Array.from({length:st.sets},()=>({w:lastW(id),r:'',done:false}));
+  if(i<0)S.current.items.push({id,sets,rmin:st.rmin,rmax:st.rmax,rest:st.rest});else{S.current.items[i].id=id;S.current.items[i].sets=sets;}save();render();});}
+function finish(){
+  const c=S.current;const done=c.items.filter(it=>it.sets.some(s=>s.done));
+  if(!done.length&&!confirm('No sets are checked. Finish anyway?'))return;
+  S.log.push({date:c.date,day:c.day,items:c.items.map(it=>({id:it.id,name:(BYID[it.id]||{}).n,sets:it.sets}))});
+  S.dayIdx=(c.dayIdx+1)%S.plan.days.length;S.current=null;save();stopTimer();
+  alert('Great job! Workout saved to your log. 💪');go('dnevnik');
+}
+
+// ---------- odmor ----------
+let tInt=null;
+function startTimer(sec){stopTimer();let t=+sec;const el=$('#timer');el.classList.remove('hidden');
+  const f=()=>{el.textContent=`⏱ Rest ${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}  (tap to stop)`;if(t--<=0){stopTimer();try{navigator.vibrate&&navigator.vibrate(400);}catch(e){}}};f();tInt=setInterval(f,1000);el.onclick=stopTimer;}
+function stopTimer(){clearInterval(tInt);$('#timer').classList.add('hidden');}
+
+// ---------- plan ----------
+function vPlan(){
+  if(!S.plan){go('trening');return;}
+  let h=`<div class="card"><div class="row"><h2 class="grow">My plan (${S.plan.days.length} days)</h2>
+    <button onclick="if(confirm('Build a completely new plan from your settings? The current plan will be replaced.')){generatePlan();render();}">🎲 New plan</button></div>
+    <div class="muted">You can edit everything: day name, exercises, sets, reps and rest. Changes apply from the next workout.</div></div>`;
+  S.plan.days.forEach((d,di)=>{
+    h+=`<div class="card"><div class="row"><input class="grow" value="${esc(d.name)}" onchange="S.plan.days[${di}].name=this.value;save()">
+      ${di===S.dayIdx%S.plan.days.length?'<span class="tag">next</span>':''}
+      <button class="sm" onclick="regenDay(${di})">🎲</button><button class="sm danger" onclick="delDay(${di})">🗑</button></div>`;
+    d.items.forEach((it,ii)=>{const e=BYID[it.id]||{n:'?'};
+      h+=`<div class="plan-item"><span class="nm"><span class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</span><br><span class="muted">${esc(mus(e))}</span></span>
+      <span class="muted">sets</span><input type="number" min="1" value="${it.sets}" onchange="setIt(${di},${ii},'sets',this.value)">
+      <span class="muted">reps</span><input type="number" min="1" value="${it.rmin}" onchange="setIt(${di},${ii},'rmin',this.value)">–<input type="number" min="1" value="${it.rmax}" onchange="setIt(${di},${ii},'rmax',this.value)">
+      <span class="muted">rest</span><input type="number" min="0" step="15" value="${it.rest}" onchange="setIt(${di},${ii},'rest',this.value)">
+      <button class="sm" onclick="planSwap(${di},${ii})">🔀</button><button class="sm" onclick="planPick(${di},${ii})">🔎</button>
+      <button class="sm" onclick="planMove(${di},${ii},-1)">↑</button><button class="sm" onclick="planMove(${di},${ii},1)">↓</button>
+      <button class="sm danger" onclick="S.plan.days[${di}].items.splice(${ii},1);save();render()">✕</button></div>`;});
+    h+=`<div class="row" style="margin-top:8px"><button class="sm" onclick="planPick(${di},-1)">+ Add exercise</button></div></div>`;
+  });
+  const dt=Object.keys(DAYS).map(n=>`<option>${n}</option>`).join('');
+  h+=`<div class="card row"><select id="newDay"><option value="">Empty day</option>${dt}</select><button onclick="addDay()">+ Add day</button></div>`;
+  $('#view').innerHTML=h;
+}
+function setIt(di,ii,k,v){S.plan.days[di].items[ii][k]=Math.max(0,+v||0);save();S.current=null;}
+function planSwap(di,ii){swapItem(S.plan.days[di].items,ii);S.current=null;save();render();}
+function planPick(di,ii){picker(id=>{const a=S.plan.days[di].items;if(ii<0)a.push(itemFor(id));else a[ii].id=id;S.current=null;save();render();});}
+function planMove(di,i,d){const a=S.plan.days[di].items,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];S.current=null;save();render();}
+function regenDay(di){const d=S.plan.days[di];const base=Object.keys(DAYS).find(n=>d.name.startsWith(n));
+  if(!base)return alert('This day has no template (you renamed it). Add exercises manually or swap them with 🔀.');
+  if(!confirm('Rebuild the exercises for this day?'))return;d.items=buildDay(base).items;S.current=null;save();render();}
+function delDay(di){if(S.plan.days.length<2)return alert('A plan needs at least one day.');if(!confirm('Delete this day?'))return;S.plan.days.splice(di,1);S.dayIdx=0;S.current=null;save();render();}
+function addDay(){const n=$('#newDay').value;S.plan.days.push(n?buildDay(n):{name:'My day',items:[]});S.current=null;save();render();}
+
+// ---------- baza vaj ----------
+let F={q:'',m:'',e:'',l:'',c:'',fav:false,lim:60};
+function filtered(){const q=F.q.toLowerCase(),fav=new Set(S.favs);
+  return ALL().filter(e=>(!q||e.n.toLowerCase().includes(q))&&(!F.m||e.p.includes(F.m))&&(!F.e||e.e===F.e)&&(!F.l||e.l===F.l)&&(!F.c||e.c===F.c)&&(!F.fav||fav.has(e.id)))
+   .sort((a,b)=>(STAPLES.has(b.id)-STAPLES.has(a.id))||a.n.localeCompare(b.n));}
+const sel=(k,obj,ph)=>`<select onchange="F.${k}=this.value;F.lim=60;renderList()"><option value="">${ph}</option>${Object.entries(obj).map(([v,l])=>`<option value="${esc(v)}" ${F[k]===v?'selected':''}>${l}</option>`).join('')}</select>`;
+let pickCb=null;
+function filtersHtml(){return `<input class="grow" placeholder="🔎 Search exercises (e.g. bench, curl, squat)" value="${esc(F.q)}" oninput="F.q=this.value;F.lim=60;renderList()">
+  <div class="row" style="margin-top:8px">${sel('m',MUSCLES,'All muscles')}${sel('e',EQUIP,'All equipment')}${sel('l',LEVELS,'All levels')}${sel('c',CATS,'All types')}
+  <label class="chk"><input type="checkbox" ${F.fav?'checked':''} onchange="F.fav=this.checked;renderList()">★ Favorites</label></div>`;}
+function vVaje(){pickCb=null;
+  $('#view').innerHTML=`<div class="card"><div class="row"><h2 class="grow">Exercise library</h2><button onclick="customForm()">+ My exercise</button></div>${filtersHtml()}</div><div class="card list" id="exList"></div>`;
+  renderList();}
+function renderList(){const r=filtered(),fav=new Set(S.favs),ex=new Set(S.excluded);const el=$(pickCb?'#pickList':'#exList');if(!el)return;
+  el.innerHTML=`<div class="muted">Found: ${r.length}</div>`+r.slice(0,F.lim).map(e=>`<div class="item ex">${imgOf(e)}<div class="grow">
+    <div class="ex-name" onclick="${pickCb?`choose('${esc(e.id)}')`:`showEx('${esc(e.id)}')`}">${fav.has(e.id)?'★ ':''}${ex.has(e.id)?'🚫 ':''}${esc(e.n)}</div>
+    <span class="tag">${esc(mus(e))}</span><span class="tag">${EQUIP[e.e]||esc(e.e)}</span><span class="tag">${LEVELS[e.l]||''}</span></div>
+    ${pickCb?`<button class="sm pri" onclick="choose('${esc(e.id)}')">Select</button>`:''}</div>`).join('')+
+    (r.length>F.lim?`<button onclick="F.lim+=60;renderList()">Show more</button>`:'');}
+function picker(cb){F.lim=60;openModal(`<h2>Choose an exercise</h2>${filtersHtml()}<div class="list" id="pickList" style="margin-top:10px"></div>`);pickCb=cb;renderList();}
+function choose(id){const cb=pickCb;closeModal();cb&&cb(id);}
+function showEx(id){const e=BYID[id];if(!e)return;const fav=S.favs.includes(id),ex=S.excluded.includes(id);
+  openModal(`<h2>${esc(e.n)}</h2>${e.img&&e.img.length?`<div class="imgs">${e.img.map(i=>`<img src="${IMG+i}">`).join('')}</div>`:''}
+   <p><span class="tag">Primary: ${esc(mus(e))}</span>${e.s&&e.s.length?`<span class="tag">Secondary: ${esc(e.s.map(m=>MUSCLES[m]||m).join(', '))}</span>`:''}
+   <span class="tag">${EQUIP[e.e]||esc(e.e)}</span><span class="tag">${LEVELS[e.l]||''}</span><span class="tag">${CATS[e.c]||esc(e.c)}</span></p>
+   <ol>${(e.i||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+   <div class="row"><button class="${fav?'on':''}" onclick="toggle('favs','${esc(id)}')">★ ${fav?'Favorite':'Add to favorites'}</button>
+   <button class="${ex?'on':''}" onclick="toggle('excluded','${esc(id)}')">🚫 ${ex?'Never suggested':'Never suggest'}</button>
+   ${S.plan?`<button onclick="addToToday('${esc(id)}')">+ Add to today</button><select onchange="if(this.value!==''){S.plan.days[+this.value].items.push(itemFor('${esc(id)}'));S.current=null;save();closeModal();render();}"><option value="">+ Add to plan (day)…</option>${S.plan.days.map((d,i)=>`<option value="${i}">${esc(d.name)}</option>`).join('')}</select>`:''}
+   ${e.own?`<button class="danger" onclick="delCustom('${esc(id)}')">Delete my exercise</button>`:''}</div>
+   <p class="muted">Instructions from the open free-exercise-db database.</p>`);}
+function toggle(k,id){const a=S[k],i=a.indexOf(id);i<0?a.push(id):a.splice(i,1);save();showEx(id);if(tab==='vaje')renderList();}
+function addToToday(id){if(!S.current)startCurrent();const st=S.settings;S.current.items.push({id,rmin:st.rmin,rmax:st.rmax,rest:st.rest,sets:Array.from({length:st.sets},()=>({w:lastW(id),r:'',done:false}))});save();closeModal();go('trening');}
+function customForm(){openModal(`<h2>My exercise</h2>
+  <div class="field"><b>Name</b><input id="cN" style="width:100%"></div>
+  <div class="field"><b>Main muscle</b><select id="cM">${Object.entries(MUSCLES).map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></div>
+  <div class="field"><b>Equipment</b><select id="cE">${Object.entries(EQUIP).map(([v,l])=>`<option value="${v}">${l}</option>`).join('')}</select></div>
+  <div class="field"><b>Type</b><select id="cC"><option value="compound">Compound (multi-joint)</option><option value="isolation">Isolation</option></select></div>
+  <div class="field"><b>Description / instructions</b><textarea id="cI" rows="4" style="width:100%"></textarea></div>
+  <button class="pri" onclick="saveCustom()">Save</button>`);}
+function saveCustom(){const n=$('#cN').value.trim();if(!n)return alert('Enter a name.');
+  S.custom.push({id:'own_'+Date.now(),n,f:null,l:'beginner',m:$('#cC').value,e:$('#cE').value,p:[$('#cM').value],s:[],i:$('#cI').value.split('\n').filter(Boolean),c:'strength',img:[],own:true});
+  save();index();closeModal();render();}
+function delCustom(id){if(!confirm('Delete this exercise?'))return;S.custom=S.custom.filter(e=>e.id!==id);save();index();closeModal();render();}
+
+// ---------- dnevnik ----------
+let progId='';
+function vDnevnik(){
+  const ids=[...new Set(S.log.flatMap(l=>l.items.filter(i=>i.sets.some(s=>s.done)).map(i=>i.id)))];
+  if(!progId&&ids.length)progId=ids[0];
+  let h=`<div class="card"><h2>Log</h2><div class="muted">Workouts completed: ${S.log.length}${S.log.length?` · last: ${S.log[S.log.length-1].date}`:''}</div></div>`;
+  if(ids.length){h+=`<div class="card"><h3>Progress per exercise</h3><select onchange="progId=this.value;render()">${ids.map(i=>`<option value="${esc(i)}" ${i===progId?'selected':''}>${esc((BYID[i]||{}).n||i)}</option>`).join('')}</select>${chart(progId)}</div>`;}
+  h+=S.log.map((l,i)=>({l,i})).reverse().map(({l,i})=>`<div class="card"><div class="row"><b class="grow">${l.date} · ${esc(l.day)}</b><button class="sm danger" onclick="if(confirm('Delete this entry?')){S.log.splice(${i},1);save();render();}">🗑</button></div>
+    ${l.items.map(it=>{const d=it.sets.filter(s=>s.done);return d.length?`<div class="muted">${esc(it.name||(BYID[it.id]||{}).n)}: ${d.map(s=>`${s.w||0}kg×${s.r||0}`).join(', ')}</div>`:'';}).join('')}</div>`).join('');
+  if(!S.log.length)h+=`<div class="card muted">No workouts yet. When you finish a workout it shows up here.</div>`;
+  $('#view').innerHTML=h;
+}
+function chart(id){
+  const pts=[];S.log.forEach(l=>{const it=l.items.find(x=>x.id===id);if(!it)return;const d=it.sets.filter(s=>s.done);if(d.length)pts.push({d:l.date,w:Math.max(...d.map(s=>+s.w||0)),r:Math.max(...d.map(s=>+s.r||0))});});
+  if(!pts.length)return'';
+  const useW=pts.some(p=>p.w>0),v=pts.map(p=>useW?p.w:p.r),mx=Math.max(...v),mn=Math.min(...v),W=600,H=160,P=24;
+  const x=i=>pts.length<2?W/2:P+i*(W-2*P)/(pts.length-1),y=val=>mx===mn?H/2:H-P-(val-mn)*(H-2*P)/(mx-mn);
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}"><polyline fill="none" stroke="#3ddc84" stroke-width="3" points="${v.map((a,i)=>x(i)+','+y(a)).join(' ')}"/>
+   ${v.map((a,i)=>`<circle cx="${x(i)}" cy="${y(a)}" r="4" fill="#3ddc84"/><text x="${x(i)}" y="${y(a)-8}" fill="#e9edf1" font-size="12" text-anchor="middle">${a}</text>`).join('')}</svg>
+   <div class="muted">${useW?'Heaviest weight (kg)':'Most reps'} per workout · from ${pts[0].d} to ${pts[pts.length-1].d}</div>`;
+}
+
+// ---------- nastavitve ----------
+function vNast(){const s=S.settings;
+  const radio=(k,obj)=>Object.entries(obj).map(([v,l])=>`<label class="chk"><input type="radio" name="${k}" ${String(s[k])===String(v)?'checked':''} onchange="setS('${k}','${v}')">${typeof l==='object'?l.l:l}</label>`).join('');
+  $('#view').innerHTML=`<div class="card"><h2>Settings</h2>
+  <div class="field"><b>Goal</b>${radio('goal',GOALS)}<div class="muted">Choosing a goal sets sets, reps and rest (you can change them below).</div></div>
+  <div class="field"><b>Workouts per week</b>${radio('days',{2:'2',3:'3',4:'4',5:'5',6:'6'})}</div>
+  <div class="field"><b>Training split</b>${radio('split',Object.fromEntries(Object.entries(SPLITS).map(([k,v])=>[k,v.l])))}</div>
+  <div class="field"><b>Level</b>${radio('level',LEVELS)}</div>
+  <div class="field"><b>Equipment you have</b><div>${Object.keys(PRESETS).map(p=>`<button class="sm" onclick="S.settings.equip=[...PRESETS['${p}']];save();render()">${p}</button>`).join(' ')}</div>
+    ${Object.entries(EQUIP).map(([v,l])=>`<label class="chk"><input type="checkbox" ${s.equip.includes(v)?'checked':''} onchange="tgl('equip','${v}',this.checked)">${l}</label>`).join('')}</div>
+  <div class="field"><b>Focus muscles (extra exercise)</b>${Object.entries(MUSCLES).slice(0,13).map(([v,l])=>`<label class="chk"><input type="checkbox" ${s.focus.includes(v)?'checked':''} onchange="tgl('focus','${v}',this.checked)">${l}</label>`).join('')}</div>
+  <div class="field"><b>Details</b><div class="row">
+    <span>Exercises per workout</span><input type="number" min="2" max="12" value="${s.perDay}" onchange="setS('perDay',this.value)">
+    <span>Sets</span><input type="number" min="1" max="10" value="${s.sets}" onchange="setS('sets',this.value)">
+    <span>Reps</span><input type="number" min="1" value="${s.rmin}" onchange="setS('rmin',this.value)">–<input type="number" min="1" value="${s.rmax}" onchange="setS('rmax',this.value)">
+    <span>Rest (s)</span><input type="number" min="0" step="15" value="${s.rest}" onchange="setS('rest',this.value)"></div>
+    <label class="chk"><input type="checkbox" ${s.timer?'checked':''} onchange="S.settings.timer=this.checked;save()">Automatic rest timer after each set</label></div>
+  <button class="pri" onclick="if(!S.plan||confirm('Build a new plan with these settings? The current plan will be replaced (your log stays).')){generatePlan();go('plan');}">🎲 Build plan from these settings</button></div>
+  <div class="card"><h3>Backup</h3><div class="muted">Your data is stored only in this browser. Make a backup now and then.</div>
+   <div class="row" style="margin-top:8px"><button onclick="exportData()">⬇️ Export</button><label class="btn">⬆️ Import<input type="file" accept=".json" hidden onchange="importData(this.files[0])"></label>
+   <button class="danger" onclick="if(confirm('Really delete EVERYTHING (plan, log, settings)?')){localStorage.removeItem(KEY);S=load();index();render();}">Delete all</button></div>
+   <p class="muted">Favorites: ${S.favs.length} · excluded: ${S.excluded.length} ${S.excluded.length?`<button class="sm" onclick="S.excluded=[];save();render()">Clear excluded</button>`:''} · my exercises: ${S.custom.length}</p></div>
+  <div class="card muted">Exercise database (${window.EXERCISES.length} exercises, images and instructions): <a style="color:var(--acc)" href="https://github.com/yuhonas/free-exercise-db" target="_blank">free-exercise-db</a>, license: Unlicense (public domain).</div>`;
+}
+function setS(k,v){const s=S.settings;s[k]=['goal','split','level'].includes(k)?v:+v;
+  if(k==='goal')Object.assign(s,{sets:GOALS[v].sets,rmin:GOALS[v].rmin,rmax:GOALS[v].rmax,rest:GOALS[v].rest});save();if(['goal'].includes(k))render();}
+function tgl(k,v,on){const a=S.settings[k],i=a.indexOf(v);if(on&&i<0)a.push(v);if(!on&&i>=0)a.splice(i,1);save();}
+function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=`fitness-backup-${today()}.json`;a.click();}
+function importData(f){if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!d.settings)throw 0;if(!confirm('Import this backup? Current data will be replaced.'))return;localStorage.setItem(KEY,t);S=load();index();go('trening');}catch(e){alert('This file is not a valid backup.');}});}
+
+// ---------- modal ----------
+function openModal(h){$('#modalBody').innerHTML=h;$('#modal').classList.remove('hidden');}
+function closeModal(){$('#modal').classList.add('hidden');pickCb=null;}
+$('#modalClose').onclick=closeModal;
+$('#modal').onclick=e=>{if(e.target.id==='modal')closeModal();};
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
+go(S.plan?'trening':'nastavitve');

@@ -35,7 +35,7 @@ const DAYS = {
   'Chest':['chest C','chest C','chest','chest','triceps','triceps'],
   'Back':['lats C','middle back C','lats','middle back','lower back','traps'],
   'Shoulders':['shoulders C','shoulders','shoulders','shoulders','traps','abdominals'],
-  'Arms':['biceps','triceps','biceps','triceps','biceps','triceps','forearms']};
+  'Arms':['biceps','triceps','biceps','triceps','biceps','triceps']};
 const SPLITS = {
   auto:{l:'Automatic (based on days)'},
   fb:{l:'Full body',d:['Full body']},
@@ -46,7 +46,7 @@ const SPLITS = {
   mine:{l:'I choose muscle groups for each day (e.g. Biceps + Triceps)'}};
 // Mišične skupine, ki jih uporabnik sam razporedi po dnevih
 const GROUPS = {Chest:['chest C','chest C','chest','chest'],Back:['lats C','middle back C','lats','middle back','lower back'],
-  Shoulders:['shoulders C','shoulders','shoulders','shoulders'],Biceps:['biceps','biceps','biceps','forearms'],Triceps:['triceps','triceps','triceps','triceps'],
+  Shoulders:['shoulders C','shoulders','shoulders','shoulders'],Biceps:['biceps','biceps','biceps','biceps'],Triceps:['triceps','triceps','triceps','triceps'],
   Legs:['quadriceps C','hamstrings C','quadriceps','glutes','hamstrings','calves'],Glutes:['glutes C','glutes','glutes'],Abs:['abdominals','abdominals','abdominals'],
   Traps:['traps','traps'],Calves:['calves','calves'],Forearms:['forearms','forearms']};
 // Uporabnikova delitev: Biceps+Triceps, Prsi+Hrbet, Trebuh+Ramena (ponavlja se v krogu)

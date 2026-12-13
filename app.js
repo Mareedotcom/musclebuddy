@@ -52,6 +52,12 @@ const GROUPS = {Chest:['chest C','chest C','chest','chest'],Back:['lats C','midd
 // Uporabnikova delitev: Biceps+Triceps, Prsi+Hrbet, Trebuh+Ramena (ponavlja se v krogu)
 const MYSPLIT = [['Biceps','Triceps'],['Chest','Back'],['Abs','Shoulders']];
 const PAIRS = Array.from({length:7},(_,i)=>MYSPLIT[i%3]);
+// Profil (moški / ženska): priporočene privzete nastavitve, vse se da spremeniti
+const PROFILES = {
+  male:{l:'Man',pairs:MYSPLIT,focus:[],rmin:8,rmax:12,rest:90,note:'Upper-body emphasis: chest, back, shoulders and arms, 8–12 reps.'},
+  female:{l:'Woman',pairs:[['Legs','Glutes'],['Back','Shoulders'],['Glutes','Abs'],['Biceps','Triceps']],focus:['glutes'],rmin:10,rmax:15,rest:60,
+    note:'Lower-body and glute emphasis (extra glute exercise), 10–15 reps, shorter rest, smaller weight jumps.'}};
+const suggestedPairs=()=>{const pr=(PROFILES[S.settings.sex]||PROFILES.male).pairs;return Array.from({length:7},(_,i)=>[...pr[i%pr.length]]);};
 // Znane osnovne vaje dobijo prednost pri sestavljanju treninga
 const STAPLES = new Set(['Barbell_Bench_Press_-_Medium_Grip','Barbell_Incline_Bench_Press_-_Medium_Grip','Dumbbell_Bench_Press',
  'Machine_Bench_Press','Dumbbell_Flyes','Incline_Dumbbell_Flyes','Butterfly','Flat_Bench_Cable_Flyes','Pushups','Dips_-_Chest_Version',
@@ -169,7 +175,7 @@ const e1rm=(w,r)=>(+w||0)*(1+(+r||0)/30); // Epleyeva formula za ocenjeni 1RM
 function bestOf(id,upto){let b={e:0,w:0,v:0};for(const l of (upto??S.log)){const it=l.items.find(x=>x.id===id);if(!it)continue;for(const s of work(it.sets)){b.e=Math.max(b.e,e1rm(s.w,s.r));b.w=Math.max(b.w,+s.w||0);b.v=Math.max(b.v,(+s.w||0)*(+s.r||0));}}return b;}
 // Progresivna obremenitev: če si zadnjič v vseh serijah dosegel zgornjo mejo ponovitev, predlagaj večjo težo
 function sugg(id,rmax){const l=lastOf(id);if(!l)return {w:'',up:false};const w=+l.sets[0].w||0;
-  if(w>0&&l.sets.every(s=>(+s.r||0)>=rmax)){const e=BYID[id]||{};const inc=['barbell','machine','cable','e-z curl bar'].includes(e.e)?2.5:['dumbbell','kettlebells'].includes(e.e)?2:1;return {w:String(w+inc),up:true,inc};}
+  if(w>0&&l.sets.every(s=>(+s.r||0)>=rmax)){const e=BYID[id]||{};const inc=['barbell','machine','cable','e-z curl bar'].includes(e.e)?2.5:['dumbbell','kettlebells'].includes(e.e)?(S.settings.sex==='female'?1:2):1;return {w:String(w+inc),up:true,inc};}
   return {w:l.sets[0].w,up:false};}
 const fmtT=ms=>{const t=Math.floor(ms/1000);return `${Math.floor(t/3600)?Math.floor(t/3600)+':':''}${String(Math.floor(t/60)%60).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;};
 setInterval(()=>{const el=document.getElementById('elapsed');if(el&&S.current&&S.current.start)el.textContent=fmtT(Date.now()-S.current.start);},1000);
@@ -393,11 +399,12 @@ function lineChart(pts,label){if(!pts.length)return'';
 function vNast(){const s=S.settings;
   const radio=(k,obj)=>Object.entries(obj).map(([v,l])=>`<label class="chk"><input type="radio" name="${k}" ${String(s[k])===String(v)?'checked':''} onchange="setS('${k}','${v}')">${typeof l==='object'?l.l:l}</label>`).join('');
   $('#view').innerHTML=`<div class="card"><h2 class="title">Settings</h2>
+  <div class="field"><b>About you</b>${radio('sex',Object.fromEntries(Object.entries(PROFILES).map(([k,v])=>[k,v.l])))}${s.sex?`<div class="muted">${PROFILES[s.sex].note}</div>`:'<div class="muted">Choose to get a plan tailored for you.</div>'}</div>
   <div class="field"><b>Goal</b>${radio('goal',GOALS)}<div class="muted">Choosing a goal sets sets, reps and rest (you can change them below).</div></div>
   <div class="field"><b>Workouts per week</b>${radio('days',{2:'2',3:'3',4:'4',5:'5',6:'6',7:'7 (every day)'})}</div>
   <div class="field"><b>Training split</b>${radio('split',Object.fromEntries(Object.entries(SPLITS).map(([k,v])=>[k,v.l])))}
     ${s.split==='mine'?`<div class="daybuilder">${Array.from({length:s.days},(_,i)=>{const sel=s.mydays[i]||[];return `<div class="dayrow"><div class="daylbl">Day ${i+1}</div><div>${Object.keys(GROUPS).map(g=>`<label class="chk sm"><input type="checkbox" ${sel.includes(g)?'checked':''} onchange="tglDay(${i},'${g}',this.checked)">${g}</label>`).join('')}</div></div>`;}).join('')}
-      <button class="link" onclick="S.settings.mydays=PAIRS.map(p=>[...p]);save();render()">Reset to my split (Biceps + Triceps · Chest + Back · Abs + Shoulders)</button></div>`:''}</div>
+      <button class="link" onclick="S.settings.mydays=suggestedPairs();save();render()">Reset to suggested pairs</button></div>`:''}</div>
   <div class="field"><b>Level</b>${radio('level',LEVELS)}</div>
   <div class="field"><b>Equipment you have</b><div>${Object.keys(PRESETS).map(p=>`<button class="sm" onclick="S.settings.equip=[...PRESETS['${p}']];save();render()">${p}</button>`).join(' ')}</div>
     ${Object.entries(EQUIP).map(([v,l])=>`<label class="chk"><input type="checkbox" ${s.equip.includes(v)?'checked':''} onchange="tgl('equip','${v}',this.checked)">${l}</label>`).join('')}</div>
@@ -417,7 +424,11 @@ function vNast(){const s=S.settings;
   <div class="card muted">Exercise database (${window.EXERCISES.length} exercises, images and instructions): <a style="color:var(--acc)" href="https://github.com/yuhonas/free-exercise-db" target="_blank">free-exercise-db</a>, license: Unlicense (public domain). Muscle illustrations: <a href="https://github.com/giavinh79/react-body-highlighter" target="_blank">react-body-highlighter</a> (MIT).</div>`;
 }
 function tglDay(i,g,on){const md=S.settings.mydays;while(md.length<=i)md.push([]);const a=md[i],j=a.indexOf(g);if(on&&j<0)a.push(g);if(!on&&j>=0)a.splice(j,1);save();}
-function setS(k,v){const s=S.settings;s[k]=['goal','split','level'].includes(k)?v:+v;if(k==='split'||k==='days'){save();render();return;}
+function setS(k,v){const s=S.settings;
+  if(k==='sex'){s.sex=v;const p=PROFILES[v];
+    if(confirm(`Apply recommended settings for ${p.l.toLowerCase()==='man'?'men':'women'}?\n\n${p.note}\n\nYou can still change everything.`)){Object.assign(s,{focus:[...p.focus],rmin:p.rmin,rmax:p.rmax,rest:p.rest,mydays:suggestedPairs()});}
+    save();render();return;}
+  s[k]=['goal','split','level'].includes(k)?v:+v;if(k==='split'||k==='days'){save();render();return;}
   if(k==='goal')Object.assign(s,{sets:GOALS[v].sets,rmin:GOALS[v].rmin,rmax:GOALS[v].rmax,rest:GOALS[v].rest});save();if(['goal'].includes(k))render();}
 function tgl(k,v,on){const a=S.settings[k],i=a.indexOf(v);if(on&&i<0)a.push(v);if(!on&&i>=0)a.splice(i,1);save();}
 function exportData(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));a.download=`musclebuddy-backup-${today()}.json`;a.click();}

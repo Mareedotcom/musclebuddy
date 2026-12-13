@@ -131,13 +131,20 @@ function buildDay(name){
   return {name,items};
 }
 // Dan iz izbranih skupin: vaje se izmenjujejo med skupinami (npr. biceps, triceps, biceps ...), sestavljene najprej
-function buildGroups(groups){
+// Superserija privzeto samo za nasprotne mišice (biceps/triceps, prsi/hrbet); uporabnik jo vklopi/izklopi za vsak dan
+const ANTAG=[['Biceps','Triceps'],['Chest','Back']];
+const isAntag=g=>g.length===2&&ANTAG.some(p=>p.every(x=>g.includes(x)));
+const daySS=(i,g)=>{const v=(S.settings.ssDays||[])[i];return g.length>1&&(v===undefined||v===null?isAntag(g):!!v);};
+function applySS(items,groups,on){const gi=it=>{const e=BYID[it.id]||{p:[]};const k=groups.findIndex(g=>GROUPS[g].some(sl=>e.p.includes(sl.replace(' C',''))));return k<0?groups.length:k;};
+  items.forEach(it=>delete it.ss);const by=groups.map(()=>[]);const rest=[];items.forEach(it=>{const k=gi(it);(by[k]||rest).push(it);});
+  let out=[];if(on){const mx=Math.max(...by.map(b=>b.length));for(let r=0;r<mx;r++)by.forEach(b=>{if(b[r])out.push(b[r]);});}else out=by.flat();out=out.concat(rest);
+  if(on)out.forEach((it,k)=>{if(k%2===0&&out[k+1])it.ss=out[k+1].ss=k/2+1;});return out;}
+function buildGroups(groups,ss){
   const n=S.settings.perDay, lists=groups.map(g=>[...GROUPS[g]]), slots=[];
   for(let k=0;slots.length<n&&k<n*3;k++){const l=lists[k%lists.length];const base=GROUPS[groups[k%lists.length]];slots.push({g:k%lists.length,sl:l.length?l.shift():base[slots.length%base.length].replace(' C','')});}
   const used=new Set(), items=[];
   for(const {sl} of slots){const m=sl.replace(' C',''),c=sl.endsWith(' C');const e=pick(m,c,used);if(e){used.add(e.id);items.push(itemFor(e.id));}}
-  if(S.settings.superset&&groups.length>1)items.forEach((it,k)=>{if(k%2===0&&items[k+1])it.ss=items[k+1].ss=k/2+1;});
-  return {name:groups.join(' + '),groups:[...groups],items};
+  return {name:groups.join(' + '),groups:[...groups],ss:!!ss,items:applySS(items,groups,!!ss)};
 }
 function splitDays(){
   const s=S.settings;let key=s.split;
@@ -148,7 +155,7 @@ function splitDays(){
 }
 function generatePlan(){
   if(S.settings.split==='mine'){const md=S.settings.mydays;
-    S.plan={days:Array.from({length:S.settings.days},(_,i)=>buildGroups((md[i]&&md[i].length?md[i]:PAIRS[i%PAIRS.length])))};S.dayIdx=0;S.current=null;save();return;}
+    S.plan={days:Array.from({length:S.settings.days},(_,i)=>(g=>buildGroups(g,daySS(i,g)))(md[i]&&md[i].length?md[i]:PAIRS[i%PAIRS.length]))};S.dayIdx=0;S.current=null;save();return;}
   const names=splitDays(), count={};
   S.plan={days:names.map(n=>{count[n]=(count[n]||0)+1;const d=buildDay(n);if(names.filter(x=>x===n).length>1)d.name=n+' '+'ABCD'[count[n]-1];return d;})};
   S.dayIdx=0;S.current=null;save();
@@ -276,8 +283,8 @@ function vPlan(){
     <div class="muted">Tap a day name to rename it, or ••• to edit sets, reps and exercises.</div></div>`;
   S.plan.days.forEach((d,di)=>{
     h+=`<div class="card"><div class="row"><input class="grow dayname" value="${esc(d.name)}" onchange="S.plan.days[${di}].name=this.value;save()">
-      ${di===S.dayIdx%S.plan.days.length?'<span class="tag">next</span>':''}
-      <button class="icon" onclick="sheet('Day',[['Rebuild exercises','regenDay(${di})'],['Delete day','delDay(${di})','danger']])" aria-label="More">${DOTS}</button></div>`;
+      ${d.ss?'<span class="tag on">Superset</span>':''}${di===S.dayIdx%S.plan.days.length?'<span class="tag">next</span>':''}
+      <button class="icon" onclick="sheet('Day',[${d.groups&&d.groups.length>1?`['${d.ss?'Turn superset off':'Make this day a superset'}','setDaySS(${di},${!d.ss})'],`:''}['Rebuild exercises','regenDay(${di})'],['Delete day','delDay(${di})','danger']])" aria-label="More">${DOTS}</button></div>`;
     d.items.forEach((it,ii)=>{const e=BYID[it.id]||{n:'?'};
       h+=`<div class="plan-item">${imgOf(e)}<span class="nm"><span class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</span><br><span class="muted">${it.sets} × ${it.rmin}–${it.rmax} · ${it.rest}s rest</span></span>
       <button class="icon" onclick="planMenu(${di},${ii})" aria-label="More">${DOTS}</button></div>`;});
@@ -300,7 +307,8 @@ function setIt(di,ii,k,v){S.plan.days[di].items[ii][k]=Math.max(0,+v||0);save();
 function planSwap(di,ii){swapItem(S.plan.days[di].items,ii);S.current=null;save();render();}
 function planPick(di,ii){picker(id=>{const a=S.plan.days[di].items;if(ii<0)a.push(itemFor(id));else a[ii].id=id;S.current=null;save();render();});}
 function planMove(di,i,d){const a=S.plan.days[di].items,j=i+d;if(j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];S.current=null;save();render();}
-function regenDay(di){const d=S.plan.days[di];if(d.groups){if(!confirm('Rebuild the exercises for this day?'))return;S.plan.days[di]=buildGroups(d.groups);S.current=null;save();render();return;}const base=Object.keys(DAYS).find(n=>d.name.startsWith(n));
+function setDaySS(di,on){const d=S.plan.days[di];d.ss=on;d.items=applySS(d.items,d.groups,on);S.settings.ssDays=S.settings.ssDays||[];S.settings.ssDays[di]=on;S.current=null;save();render();}
+function regenDay(di){const d=S.plan.days[di];if(d.groups){if(!confirm('Rebuild the exercises for this day?'))return;S.plan.days[di]=buildGroups(d.groups,d.ss);S.current=null;save();render();return;}const base=Object.keys(DAYS).find(n=>d.name.startsWith(n));
   if(!base)return alert('This day has no template (you renamed it). Add exercises manually or swap them with 🔀.');
   if(!confirm('Rebuild the exercises for this day?'))return;d.items=buildDay(base).items;S.current=null;save();render();}
 function delDay(di){if(S.plan.days.length<2)return alert('A plan needs at least one day.');if(!confirm('Delete this day?'))return;S.plan.days.splice(di,1);S.dayIdx=0;S.current=null;save();render();}
@@ -405,7 +413,7 @@ function vNast(){const s=S.settings;
   <div class="field"><b>Goal</b>${radio('goal',GOALS)}<div class="muted">Choosing a goal sets sets, reps and rest (you can change them below).</div></div>
   <div class="field"><b>Workouts per week</b>${radio('days',{2:'2',3:'3',4:'4',5:'5',6:'6',7:'7 (every day)'})}</div>
   <div class="field"><b>Training split</b>${radio('split',Object.fromEntries(Object.entries(SPLITS).map(([k,v])=>[k,v.l])))}
-    ${s.split==='mine'?`<div class="daybuilder">${Array.from({length:s.days},(_,i)=>{const sel=s.mydays[i]||[];return `<div class="dayrow"><div class="daylbl">Day ${i+1}</div><div>${Object.keys(GROUPS).map(g=>`<label class="chk sm"><input type="checkbox" ${sel.includes(g)?'checked':''} onchange="tglDay(${i},'${g}',this.checked)">${g}</label>`).join('')}</div></div>`;}).join('')}
+    ${s.split==='mine'?`<div class="daybuilder">${Array.from({length:s.days},(_,i)=>{const sel=s.mydays[i]||[];return `<div class="dayrow"><div class="row"><div class="daylbl grow">Day ${i+1}</div>${sel.length>1?`<label class="ss-tgl"><input type="checkbox" ${daySS(i,sel)?'checked':''} onchange="S.settings.ssDays=S.settings.ssDays||[];S.settings.ssDays[${i}]=this.checked;save()">Superset</label>`:''}</div><div>${Object.keys(GROUPS).map(g=>`<label class="chk sm"><input type="checkbox" ${sel.includes(g)?'checked':''} onchange="tglDay(${i},'${g}',this.checked)">${g}</label>`).join('')}</div></div>`;}).join('')}
       <button class="link" onclick="S.settings.mydays=suggestedPairs();save();render()">Reset to suggested pairs</button></div>`:''}</div>
   <div class="field"><b>Level</b>${radio('level',LEVELS)}</div>
   <div class="field"><b>Equipment you have</b><div>${Object.keys(PRESETS).map(p=>`<button class="sm" onclick="S.settings.equip=[...PRESETS['${p}']];save();render()">${p}</button>`).join(' ')}</div>
@@ -419,7 +427,7 @@ function vNast(){const s=S.settings;
     <label class="chk"><input type="checkbox" ${s.trackTime?'checked':''} onchange="S.settings.trackTime=this.checked;save();render()">Use timers (workout timer and rest timer)</label>
     ${s.trackTime?`<label class="chk"><input type="checkbox" ${s.timer?'checked':''} onchange="S.settings.timer=this.checked;save()">Automatic rest timer after each set</label>`:''}
     <label class="chk"><input type="checkbox" ${s.logSets?'checked':''} onchange="S.settings.logSets=this.checked;save()">Log weight and reps for each set (off = just tap Finish workout)</label>
-    <label class="chk"><input type="checkbox" ${s.superset?'checked':''} onchange="S.settings.superset=this.checked;save()">Supersets: pair the day's two muscle groups, rest only after each pair</label></div>
+</div>
   <button class="pri" onclick="if(!S.plan||confirm('Build a new plan with these settings? The current plan will be replaced (your log stays).')){generatePlan();go('plan');}">Build plan</button></div>
   <div class="card"><h3>Backup</h3><div class="muted">Your data is stored only in this browser. Make a backup now and then.</div>
    <div class="row" style="margin-top:8px"><button onclick="exportData()">Export</button><label class="btn">Import<input type="file" accept=".json" hidden onchange="importData(this.files[0])"></label>

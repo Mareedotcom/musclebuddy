@@ -218,12 +218,28 @@ function lastW(id){const l=lastOf(id);return l?l.sets[0].w:'';}
 
 // ---------- pogledi ----------
 let tab='trening';
-function go(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.tab===t));render();window.scrollTo(0,0);}
+function go(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('act',b.dataset.tab===t));const v=$('#view');v.classList.add('anim');render();window.scrollTo(0,0);clearTimeout(go.t);go.t=setTimeout(()=>v.classList.remove('anim'),400);}
 function render(){({trening:vTrening,plan:vPlan,vaje:vVaje,dnevnik:vDnevnik,nastavitve:vNast})[tab]();}
 
+let obStep=0;const ob={};
+function onboard(){const st=S.settings;
+  const opt=(arr,f)=>`<div class="ob-opts">${arr.map(([v,l,d])=>`<button class="ob-opt" onclick="${f}('${v}')"><b>${l}</b>${d?`<span>${d}</span>`:''}</button>`).join('')}</div>`;
+  const steps=[
+    ['Welcome to MuscleBuddy','Your personal plan in under a minute.',opt([['male','Man',''],['female','Woman','']],'obSex')],
+    ['What is your goal?','',opt(Object.entries(GOALS).map(([k,v])=>[k,v.l,`${v.rmin}–${v.rmax} reps`]),'obGoal')],
+    ['Where do you train?','',opt(Object.keys(PRESETS).map(k=>[k,k,'']),'obEq')],
+    ['How often per week?','',`<div class="ob-days">${[2,3,4,5,6,7].map(n=>`<button class="ob-opt" onclick="obDays(${n})"><b>${n}</b></button>`).join('')}</div>`]];
+  const [t,sub,body]=steps[obStep];
+  $('#view').innerHTML=`<div class="ob"><div class="ob-dots">${steps.map((_,i)=>`<i class="${i<=obStep?'on':''}"></i>`).join('')}</div>
+    <h2 class="title">${t}</h2>${sub?`<p class="muted">${sub}</p>`:''}${body}
+    ${obStep?`<button class="link" onclick="obStep--;render()">Back</button>`:''}</div>`;}
+function obSex(v){S.settings.sex=v;const p=PROFILES[v];Object.assign(S.settings,{focus:[...p.focus],rmin:p.rmin,rmax:p.rmax,rest:p.rest});S.settings.mydays=suggestedPairs();obStep=1;render();}
+function obGoal(v){const g=GOALS[v];Object.assign(S.settings,{goal:v,sets:g.sets,rest:g.rest});if(v!=='masa')Object.assign(S.settings,{rmin:g.rmin,rmax:g.rmax});obStep=2;render();}
+function obEq(v){S.settings.equip=[...PRESETS[v]];obStep=3;render();}
+function obDays(n){Object.assign(S.settings,{days:n,split:n>=6&&S.settings.sex==='male'?'mine':'auto'});S.settings.mydays=suggestedPairs();save();generatePlan();obStep=0;go('trening');toast('Your plan is ready');}
+const openEx=new Set();
 function vTrening(){
-  if(!S.plan){$('#view').innerHTML=`<div class="card"><h2>Welcome</h2><p>First open <b>Settings</b>, choose your goal, equipment and workouts per week, then tap <b>Build plan</b>.</p>
-    <button class="pri" onclick="generatePlan();go('trening')">Build a plan with default settings</button> <button onclick="go('nastavitve')">Settings</button></div>`;return;}
+  if(!S.plan){onboard();return;}
   if(!S.current) startCurrent();
   const c=S.current;
   const opts=S.plan.days.map((d,i)=>`<option value="${i}" ${i===c.dayIdx%S.plan.days.length?'selected':''}>${i+1}. ${esc(d.name)}</option>`).join('');
@@ -237,7 +253,9 @@ function vTrening(){
     const e=BYID[it.id]||{n:'(unknown exercise)',p:[]};const last=lastOf(it.id);const sg=sugg(it.id,it.rmax);let n=0;const prev=last?last.sets:[];
     const pi=partnerOf(i), first=pi>i, inSS=pi>=0;
     if(first)h+=`<div class="ss-label">Superset ${it.ss}</div>`;
-    h+=`<div class="card${inSS?(first?' ss-top':' ss-bottom'):''}"><div class="ex">${imgOf(e)}<div class="grow"><div class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</div>
+    const ws=it.sets.filter(x=>!x.wu),fin=S.settings.logSets&&ws.length&&ws.every(x=>x.done);
+    if(fin&&!openEx.has(i)){h+=`<div class="card done-card${inSS?(first?' ss-top':' ss-bottom'):''}" onclick="openEx.add(${i});render()"><span class="dc-check"></span><span class="grow">${esc(e.n)}</span><span class="muted">${ws.length} sets</span></div>`;return;}
+    h+=`<div class="card${inSS?(first?' ss-top':' ss-bottom'):''}${i===curIdx()?' current':''}" id="ex${i}"><div class="ex">${imgOf(e)}<div class="grow"><div class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</div>
       <div class="muted">${it.sets.filter(s=>!s.wu).length} × ${it.rmin}–${it.rmax} reps · ${it.rest}s rest</div>
       ${sg.up?`<div class="hint">+${sg.inc} ${U()}</div>`:''}${it.sup?`<div class="hint">${INJURIES[it.sup].l} support · light weight</div>`:''}${!it.sup&&injuryOf(e)?`<div class="warn">May stress ${injuryOf(e).toLowerCase()}</div>`:''}</div>
       <button class="icon" onclick="exMenu(${i})" aria-label="More">${DOTS}</button></div>
@@ -268,15 +286,16 @@ function calcPlates(){let side=((+$('#pT').value||0)-(+$('#pB').value||0))/2;if(
   const out=[];for(const p of (U()==='lb'?[45,35,25,10,5,2.5]:[25,20,15,10,5,2.5,1.25]))while(side>=p-1e-9){out.push(p);side-=p;}
   $('#pR').innerHTML=`<b>Each side:</b> ${out.length?out.map(p=>`<span class="plate">${p}</span>`).join(' '):'no plates'}${side>0.01?`<div class="muted">${side.toFixed(2)} ${U()} per side can't be made with standard plates.</div>`:''}`;}
 function emptyWorkout(){if(S.current&&S.current.items.some(it=>it.sets.some(x=>x.done))&&!confirm('Discard the current workout?'))return;S.current={date:today(),day:'Quick workout',dayIdx:S.dayIdx,free:true,start:null,items:[]};save();render();pickCur(-1);}
-function switchDay(i){S.dayIdx=i;S.current=null;render();}
+function switchDay(i){S.dayIdx=i;S.current=null;openEx.clear();render();}
 function setType(i,j){const s=S.current.items[i].sets[j];const o=[null,'wu','d','f'];const cur=s.wu?'wu':s.t||null;const nx=o[(o.indexOf(cur)+1)%o.length];
   delete s.t;s.wu=nx==='wu';if(nx==='d'||nx==='f')s.t=nx;if(!s.wu)delete s.wu;save();render();toast({wu:'Warm-up set',d:'Drop set',f:'Failure set'}[nx]||'Normal set');}
 function fillPrev(i,j,w,r){const s=S.current.items[i].sets[j];s.w=w;s.r=r;save();render();}
 function setVal(i,j,k,v){S.current.items[i].sets[j][k]=v;save();}
-function tick(i,j,v){const s=S.current.items[i].sets[j];s.done=v;if(v&&!s.r)s.r=String(S.current.items[i].rmax);
-  if(v&&S.current.items[i].sets[j+1]&&!S.current.items[i].sets[j+1].w)S.current.items[i].sets[j+1].w=s.w;save();render();if(!v)return;const p=partnerOf(i);
+function tick(i,j,v){const s=S.current.items[i].sets[j];s.done=v;if(!v)openEx.add(i);else openEx.delete(i);const wasCur=curIdx();if(v&&!s.r)s.r=String(S.current.items[i].rmax);
+  if(v&&S.current.items[i].sets[j+1]&&!S.current.items[i].sets[j+1].w)S.current.items[i].sets[j+1].w=s.w;save();render();if(!v)return;try{navigator.vibrate&&navigator.vibrate(15);}catch(e){}const nc=curIdx();if(nc!==wasCur&&nc>=0){const el=document.getElementById('ex'+nc);if(el)setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'center'}),80);}else if(nc<0)toast('All sets done — tap Finish');const p=partnerOf(i);
   if(p>i){stopTimer();toast('Now: '+((BYID[S.current.items[p].id]||{}).n||'next exercise')+' — no rest');}
   else if(S.settings.timer&&S.settings.trackTime)startTimer(S.current.items[i].rest);}
+function curIdx(){if(!S.current||!S.settings.logSets)return -1;return S.current.items.findIndex(it=>it.sets.some(x=>!x.wu&&!x.done));}
 function partnerOf(i){const a=S.current.items,it=a[i];if(it.ss==null)return -1;if(a[i+1]&&a[i+1].ss===it.ss)return i+1;if(a[i-1]&&a[i-1].ss===it.ss)return i-1;return -1;}
 let toastT;function toast(t){let el=document.getElementById('toast');if(!el){el=document.createElement('div');el.id='toast';document.body.appendChild(el);}el.textContent=t;el.className='show';clearTimeout(toastT);toastT=setTimeout(()=>el.className='',2600);}
 function addSet(i){const s=S.current.items[i].sets;s.push({w:s.length?s[s.length-1].w:'',r:'',done:false});save();render();}
@@ -296,7 +315,7 @@ function finish(){
     const nm=(BYID[it.id]||{}).n;if(prev.e>0&&now.w>prev.w)prs.push(`${nm}: heaviest weight ${now.w} ${U()}`);else if(prev.e>0&&now.e>prev.e+0.01)prs.push(`${nm}: est. 1RM ${now.e.toFixed(1)} ${U()}`);}
   const dur=c.start?Date.now()-c.start:0;
   S.log.push({date:c.date,day:c.day,dur,vol:Math.round(vol),prs,items:c.items.map(it=>({id:it.id,name:(BYID[it.id]||{}).n,sets:it.sets,note:it.note||''}))});
-  if(!c.free)S.dayIdx=(c.dayIdx+1)%S.plan.days.length;S.current=null;save();stopTimer();go('dnevnik');
+  if(!c.free)S.dayIdx=(c.dayIdx+1)%S.plan.days.length;S.current=null;openEx.clear();save();stopTimer();go('dnevnik');
   openModal(`<h2>Workout complete</h2><div class="stats">${c.start?`<div><b>${fmtT(dur)}</b><span>duration</span></div>`:''}${vol?`<div><b>${Math.round(vol).toLocaleString()} ${U()}</b><span>volume</span></div>`:''}<div><b>${sets}</b><span>sets</span></div><div><b>${streak()}</b><span>week streak</span></div></div>
     ${prs.length?`<h3>New personal records</h3>${prs.map(x=>`<div>🏆 ${esc(x)}</div>`).join('')}`:''}<button class="pri wide" style="margin-top:14px" onclick="shareLast()">Share</button>`);
 }
@@ -472,6 +491,7 @@ function vNast(){const s=S.settings;
   <div class="field"><b>Training split</b>${radio('split',Object.fromEntries(Object.entries(SPLITS).map(([k,v])=>[k,v.l])))}
     ${s.split==='mine'?`<div class="daybuilder">${Array.from({length:s.days},(_,i)=>{const sel=s.mydays[i]||[];return `<div class="dayrow"><div class="row"><div class="daylbl grow">Day ${i+1}</div>${sel.length>1?`<label class="ss-tgl"><input type="checkbox" ${daySS(i,sel)?'checked':''} onchange="S.settings.ssDays=S.settings.ssDays||[];S.settings.ssDays[${i}]=this.checked;save()">Superset</label>`:''}</div><div>${Object.keys(GROUPS).map(g=>`<label class="chk sm"><input type="checkbox" ${sel.includes(g)?'checked':''} onchange="tglDay(${i},'${g}',this.checked)">${g}</label>`).join('')}</div></div>`;}).join('')}
       <button class="link" onclick="S.settings.mydays=suggestedPairs();save();render()">Reset to suggested pairs</button></div>`:''}</div>
+  <details class="adv"><summary>Advanced</summary>
   <div class="field"><b>Level</b>${radio('level',LEVELS)}</div>
   <div class="field"><b>Equipment you have</b><div>${Object.keys(PRESETS).map(p=>`<button class="sm" onclick="S.settings.equip=[...PRESETS['${p}']];save();render()">${p}</button>`).join(' ')}</div>
     ${Object.entries(EQUIP).map(([v,l])=>`<label class="chk"><input type="checkbox" ${s.equip.includes(v)?'checked':''} onchange="tgl('equip','${v}',this.checked)">${l}</label>`).join('')}</div>
@@ -485,6 +505,7 @@ function vNast(){const s=S.settings;
     ${s.trackTime?`<label class="chk"><input type="checkbox" ${s.timer?'checked':''} onchange="S.settings.timer=this.checked;save()">Auto rest timer</label>`:''}
     <label class="chk"><input type="checkbox" ${s.logSets?'checked':''} onchange="S.settings.logSets=this.checked;save()">Log weight & reps</label>
 </div>
+  </details>
   <button class="pri" onclick="if(!S.plan||confirm('Build a new plan with these settings? The current plan will be replaced (your log stays).')){generatePlan();go('plan');}">Build plan</button></div>
   <div class="card"><h3>App</h3>
    <div class="seg">${['kg','lb'].map(u=>`<button class="${U()===u?'on':''}" onclick="S.settings.unit='${u}';save();render()">${u}</button>`).join('')}</div>

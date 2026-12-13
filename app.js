@@ -140,7 +140,7 @@ function swapItem(list,i){
 // ---------- trenutni trening ----------
 function startCurrent(){
   const d=S.plan.days[S.dayIdx%S.plan.days.length];
-  S.current={date:today(),day:d.name,dayIdx:S.dayIdx,start:Date.now(),items:d.items.map(it=>({...it,sets:Array.from({length:it.sets},()=>({w:sugg(it.id,it.rmax).w,r:'',done:false}))}))};
+  S.current={date:today(),day:d.name,dayIdx:S.dayIdx,start:null,items:d.items.map(it=>({...it,sets:Array.from({length:it.sets},()=>({w:sugg(it.id,it.rmax).w,r:'',done:false}))}))};
   save();
 }
 function work(sets){return sets.filter(s=>s.done&&!s.wu);}
@@ -152,7 +152,7 @@ function sugg(id,rmax){const l=lastOf(id);if(!l)return {w:'',up:false};const w=+
   if(w>0&&l.sets.every(s=>(+s.r||0)>=rmax)){const e=BYID[id]||{};const inc=['barbell','machine','cable','e-z curl bar'].includes(e.e)?2.5:['dumbbell','kettlebells'].includes(e.e)?2:1;return {w:String(w+inc),up:true,inc};}
   return {w:l.sets[0].w,up:false};}
 const fmtT=ms=>{const t=Math.floor(ms/1000);return `${Math.floor(t/3600)?Math.floor(t/3600)+':':''}${String(Math.floor(t/60)%60).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;};
-setInterval(()=>{const el=document.getElementById('elapsed');if(el&&S.current&&S.current.start)el.textContent='⏱ '+fmtT(Date.now()-S.current.start);},1000);
+setInterval(()=>{const el=document.getElementById('elapsed');if(el&&S.current&&S.current.start)el.textContent=fmtT(Date.now()-S.current.start);},1000);
 function lastW(id){const l=lastOf(id);return l?l.sets[0].w:'';}
 
 // ---------- pogledi ----------
@@ -161,45 +161,52 @@ function go(t){tab=t;document.querySelectorAll('#tabs button').forEach(b=>b.clas
 function render(){({trening:vTrening,plan:vPlan,vaje:vVaje,dnevnik:vDnevnik,nastavitve:vNast})[tab]();}
 
 function vTrening(){
-  if(!S.plan){$('#view').innerHTML=`<div class="card"><h2>Welcome! 👋</h2><p>First open <b>Settings</b>, choose your goal, equipment and workouts per week, then tap <b>Build plan</b>.</p>
+  if(!S.plan){$('#view').innerHTML=`<div class="card"><h2>Welcome</h2><p>First open <b>Settings</b>, choose your goal, equipment and workouts per week, then tap <b>Build plan</b>.</p>
     <button class="pri" onclick="generatePlan();go('trening')">Build a plan with default settings</button> <button onclick="go('nastavitve')">Settings</button></div>`;return;}
   if(!S.current) startCurrent();
   const c=S.current;
   const opts=S.plan.days.map((d,i)=>`<option value="${i}" ${i===c.dayIdx%S.plan.days.length?'selected':''}>${i+1}. ${esc(d.name)}</option>`).join('');
-  let h=`<div class="card"><div class="row"><h2 class="grow">Today's workout</h2><select onchange="switchDay(+this.value)">${opts}</select></div>
-    <div class="row"><span class="muted grow">${c.date} · ${c.items.length} exercises · goal: ${GOALS[S.settings.goal].l}</span><b id="elapsed"></b><button class="sm" onclick="plates()">🧮 Plates</button></div></div>`;
-  if(!c.start)c.start=Date.now();
-  {const pm=new Set(),sm=new Set();for(const it of c.items){const e=BYID[it.id];if(e){e.p.forEach(m=>pm.add(m));e.s.forEach(m=>sm.add(m));}}
-   h+=`<div class="card today"><div class="todaymap">${bodySvg([...pm],[...sm],'body')}</div><div><h3>Muscles worked</h3><div>${[...pm].map(m=>`<span class="tag on">${MUSCLES[m]||m}</span>`).join('')}</div></div></div>`;}
+  const pm=new Set(),sm=new Set();for(const it of c.items){const e=BYID[it.id];if(e){e.p.forEach(m=>pm.add(m));e.s.forEach(m=>sm.add(m));}}
+  const dstr=new Date(c.date+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+  let h=`<section class="hero"><div class="grow"><div class="eyebrow">${dstr}</div><h2 class="title">${esc(c.day)}</h2>
+    <div class="muted">${c.items.length} exercises · ${[...pm].slice(0,4).map(m=>MUSCLES[m]||m).join(', ')}</div>
+    <div class="row" style="margin-top:12px"><span class="pill" id="elapsed">${c.start?fmtT(Date.now()-c.start):'Not started'}</span><select class="chip-select" onchange="switchDay(+this.value)">${opts}</select></div></div>
+    <div class="heromap">${bodySvg([...pm],[...sm],'body')}</div></section>`;
   c.items.forEach((it,i)=>{
-    const e=BYID[it.id]||{n:'(unknown exercise)',p:[]};const last=lastOf(it.id);const sg=sugg(it.id,it.rmax);let n=0;
+    const e=BYID[it.id]||{n:'(unknown exercise)',p:[]};const last=lastOf(it.id);const sg=sugg(it.id,it.rmax);let n=0;const prev=last?last.sets:[];
     h+=`<div class="card"><div class="ex">${imgOf(e)}<div class="grow"><div class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</div>
-      <div class="muted">${esc(mus(e))} · ${it.rmin}–${it.rmax} reps · rest ${it.rest}s</div>
-      ${last?`<div class="muted">Last time (${last.date}): ${last.sets.map(s=>`${s.w||0}kg×${s.r||0}`).join(', ')}${last.note?` · 📝 ${esc(last.note)}`:''}</div>`:''}
-      ${sg.up?`<div class="hint">⬆️ You hit ${it.rmax} reps on every set last time — weight raised by ${sg.inc} kg.</div>`:''}</div></div>
-      <table class="sets"><tr><th>Set</th><th>kg</th><th>Reps</th><th>✓</th></tr>
-      ${it.sets.map((s,j)=>`<tr class="${s.done?'done':''}${s.wu?' wu':''}"><td>${s.wu?'W':++n}</td><td><input type="number" inputmode="decimal" step="0.5" value="${esc(s.w)}" onchange="setVal(${i},${j},'w',this.value)"></td>
+      <div class="muted">${it.sets.filter(s=>!s.wu).length} × ${it.rmin}–${it.rmax} reps · ${it.rest}s rest</div>
+      ${sg.up?`<div class="hint">+${sg.inc} kg — you hit all reps last time</div>`:''}</div>
+      <button class="icon" onclick="exMenu(${i})" aria-label="More">${DOTS}</button></div>
+      <table class="sets"><tr><th>Set</th><th>Previous</th><th>kg</th><th>Reps</th><th></th></tr>
+      ${it.sets.map((s,j)=>{const k=s.wu?-1:n++;const p=k>=0&&prev[k]?`${prev[k].w||0} × ${prev[k].r||0}`:'—';return `<tr class="${s.done?'done':''}${s.wu?' wu':''}"><td>${s.wu?'W':k+1}</td><td class="prev">${s.wu?'':p}</td><td><input type="number" inputmode="decimal" step="0.5" placeholder="0" value="${esc(s.w)}" onchange="setVal(${i},${j},'w',this.value)"></td>
         <td><input type="number" inputmode="numeric" placeholder="${it.rmax}" value="${esc(s.r)}" onchange="setVal(${i},${j},'r',this.value)"></td>
-        <td><input type="checkbox" ${s.done?'checked':''} onchange="tick(${i},${j},this.checked)"></td></tr>`).join('')}</table>
-      <div class="row" style="margin-top:8px"><button class="sm" onclick="addSet(${i})">+ set</button><button class="sm" onclick="delSet(${i})">− set</button>
-      <button class="sm" onclick="swapCur(${i})">🔀 Swap</button><button class="sm" onclick="pickCur(${i})">🔎 Choose</button>
-      <button class="sm" onclick="moveCur(${i},-1)">↑</button><button class="sm" onclick="moveCur(${i},1)">↓</button><button class="sm" onclick="warmup(${i})">🔥 Warm-up</button><button class="sm danger" onclick="delCur(${i})">Remove</button></div>
-      <input class="note" placeholder="📝 Note (e.g. seat height 4, felt easy)" value="${esc(it.note||'')}" onchange="S.current.items[${i}].note=this.value;save()"></div>`;
+        <td><input type="checkbox" ${s.done?'checked':''} onchange="tick(${i},${j},this.checked)"></td></tr>`;}).join('')}</table>
+      <button class="link" onclick="addSet(${i})">+ Add set</button>
+      ${it.note?`<div class="note-show" onclick="editNote(${i})">${esc(it.note)}</div>`:last&&last.note?`<div class="note-show old" onclick="editNote(${i})">Last note: ${esc(last.note)}</div>`:''}</div>`;
   });
-  h+=`<div class="row"><button onclick="pickCur(-1)">+ Add exercise</button><button onclick="if(confirm('Reset this workout to the plan?')){S.current=null;render();}">↺ Reset</button>
-    <span class="grow"></span><button class="pri" onclick="finish()">✅ Finish workout</button></div>`;
+  h+=`<button class="ghost-wide" onclick="pickCur(-1)">+ Add exercise</button>
+    <button class="pri wide" onclick="finish()">Finish workout</button>
+    <div class="row center" style="margin-top:6px"><button class="link" onclick="plates()">Plate calculator</button><button class="link" onclick="if(confirm('Reset this workout to the plan?')){S.current=null;render();}">Reset workout</button></div>`;
   $('#view').innerHTML=h;
 }
+const DOTS='<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+function sheet(title,items){openModal(`<h3 class="sheet-title">${esc(title)}</h3><div class="sheet">${items.map(([l,f,cls])=>`<button class="${cls||''}" onclick="closeModal();${f}">${l}</button>`).join('')}</div>`);}
+function exMenu(i){const it=S.current.items[i];sheet((BYID[it.id]||{}).n||'Exercise',[
+  ['Swap for a similar exercise',`swapCur(${i})`],['Choose a different exercise',`pickCur(${i})`],['Add warm-up sets',`warmup(${i})`],
+  [it.note?'Edit note':'Add note',`editNote(${i})`],['Remove last set',`delSet(${i})`],['Move up',`moveCur(${i},-1)`],['Move down',`moveCur(${i},1)`],
+  ['Exercise details',`showEx('${esc(it.id)}')`],['Remove exercise',`delCur(${i})`,'danger']]);}
+function editNote(i){const it=S.current.items[i];const v=prompt('Note for this exercise',it.note||'');if(v===null)return;it.note=v.trim();save();render();}
 function warmup(i){const it=S.current.items[i];if(it.sets.some(s=>s.wu))return alert('Warm-up sets already added.');
   const w=+((it.sets.find(s=>!s.wu)||{}).w)||0;if(!w)return alert('Enter the working weight in the first set first.');
   const r=x=>String(Math.round(w*x/2.5)*2.5);it.sets.unshift({w:r(.5),r:'10',done:false,wu:true},{w:r(.75),r:'5',done:false,wu:true});save();render();}
-function plates(){openModal(`<h2>🧮 Plate calculator</h2><div class="row"><span>Target kg</span><input id="pT" type="number" step="2.5" value="60"><span>Bar kg</span><input id="pB" type="number" value="20"><button class="pri" onclick="calcPlates()">Calculate</button></div><div id="pR" style="margin-top:12px"></div>`);calcPlates();}
+function plates(){openModal(`<h2>Plate calculator</h2><div class="row"><span>Target kg</span><input id="pT" type="number" step="2.5" value="60"><span>Bar kg</span><input id="pB" type="number" value="20"><button class="pri" onclick="calcPlates()">Calculate</button></div><div id="pR" style="margin-top:12px"></div>`);calcPlates();}
 function calcPlates(){let side=((+$('#pT').value||0)-(+$('#pB').value||0))/2;if(side<0)return $('#pR').innerHTML='Target is lighter than the bar.';
   const out=[];for(const p of [25,20,15,10,5,2.5,1.25])while(side>=p-1e-9){out.push(p);side-=p;}
   $('#pR').innerHTML=`<b>Each side:</b> ${out.length?out.map(p=>`<span class="plate">${p}</span>`).join(' '):'no plates'}${side>0.01?`<div class="muted">${side.toFixed(2)} kg per side can't be made with standard plates.</div>`:''}`;}
 function switchDay(i){S.dayIdx=i;S.current=null;render();}
 function setVal(i,j,k,v){S.current.items[i].sets[j][k]=v;save();}
-function tick(i,j,v){const s=S.current.items[i].sets[j];s.done=v;if(v&&!s.r)s.r=String(S.current.items[i].rmax);
+function tick(i,j,v){const s=S.current.items[i].sets[j];s.done=v;if(v&&!S.current.start)S.current.start=Date.now();if(v&&!s.r)s.r=String(S.current.items[i].rmax);
   if(v&&S.current.items[i].sets[j+1]&&!S.current.items[i].sets[j+1].w)S.current.items[i].sets[j+1].w=s.w;save();render();if(v&&S.settings.timer)startTimer(S.current.items[i].rest);}
 function addSet(i){const s=S.current.items[i].sets;s.push({w:s.length?s[s.length-1].w:'',r:'',done:false});save();render();}
 function delSet(i){S.current.items[i].sets.pop();save();render();}
@@ -217,40 +224,44 @@ function finish(){
   const dur=Date.now()-(c.start||Date.now());
   S.log.push({date:c.date,day:c.day,dur,vol:Math.round(vol),prs,items:c.items.map(it=>({id:it.id,name:(BYID[it.id]||{}).n,sets:it.sets,note:it.note||''}))});
   S.dayIdx=(c.dayIdx+1)%S.plan.days.length;S.current=null;save();stopTimer();go('dnevnik');
-  openModal(`<h2>💪 Workout complete!</h2><div class="stats"><div><b>${fmtT(dur)}</b><span>duration</span></div><div><b>${Math.round(vol).toLocaleString()} kg</b><span>volume</span></div><div><b>${sets}</b><span>sets</span></div><div><b>${streak()}</b><span>week streak</span></div></div>
-    ${prs.length?`<h3>🏆 New personal records</h3>${prs.map(x=>`<div>🏆 ${esc(x)}</div>`).join('')}`:'<p class="muted">Keep going — records come with consistency.</p>'}`);
+  openModal(`<h2>Workout complete</h2><div class="stats"><div><b>${fmtT(dur)}</b><span>duration</span></div><div><b>${Math.round(vol).toLocaleString()} kg</b><span>volume</span></div><div><b>${sets}</b><span>sets</span></div><div><b>${streak()}</b><span>week streak</span></div></div>
+    ${prs.length?`<h3>New personal records</h3>${prs.map(x=>`<div>🏆 ${esc(x)}</div>`).join('')}`:'<p class="muted">Keep going — records come with consistency.</p>'}`);
 }
 
 // ---------- odmor ----------
 let tInt=null;
 function startTimer(sec){stopTimer();let t=+sec;const el=$('#timer');el.classList.remove('hidden');
-  const f=()=>{el.textContent=`⏱ Rest ${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}  (tap to stop)`;if(t--<=0){stopTimer();try{navigator.vibrate&&navigator.vibrate(400);}catch(e){}}};f();tInt=setInterval(f,1000);el.onclick=stopTimer;}
+  const f=()=>{el.textContent=`Rest ${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}  ·  tap to skip`;if(t--<=0){stopTimer();try{navigator.vibrate&&navigator.vibrate(400);}catch(e){}}};f();tInt=setInterval(f,1000);el.onclick=stopTimer;}
 function stopTimer(){clearInterval(tInt);$('#timer').classList.add('hidden');}
 
 // ---------- plan ----------
 function vPlan(){
   if(!S.plan){go('trening');return;}
-  let h=`<div class="card"><div class="row"><h2 class="grow">My plan (${S.plan.days.length} days)</h2>
-    <button onclick="if(confirm('Build a completely new plan from your settings? The current plan will be replaced.')){generatePlan();render();}">🎲 New plan</button></div>
-    <div class="muted">You can edit everything: day name, exercises, sets, reps and rest. Changes apply from the next workout.</div></div>`;
+  let h=`<div style="margin-bottom:14px"><div class="row"><h2 class="grow title" style="margin:4px 0 4px">Plan</h2>
+    <button onclick="if(confirm('Build a completely new plan from your settings? The current plan will be replaced.')){generatePlan();render();}">New plan</button></div>
+    <div class="muted">Tap a day name to rename it, or ••• to edit sets, reps and exercises.</div></div>`;
   S.plan.days.forEach((d,di)=>{
-    h+=`<div class="card"><div class="row"><input class="grow" value="${esc(d.name)}" onchange="S.plan.days[${di}].name=this.value;save()">
+    h+=`<div class="card"><div class="row"><input class="grow dayname" value="${esc(d.name)}" onchange="S.plan.days[${di}].name=this.value;save()">
       ${di===S.dayIdx%S.plan.days.length?'<span class="tag">next</span>':''}
-      <button class="sm" onclick="regenDay(${di})">🎲</button><button class="sm danger" onclick="delDay(${di})">🗑</button></div>`;
+      <button class="icon" onclick="sheet('Day',[['Rebuild exercises','regenDay(${di})'],['Delete day','delDay(${di})','danger']])" aria-label="More">${DOTS}</button></div>`;
     d.items.forEach((it,ii)=>{const e=BYID[it.id]||{n:'?'};
-      h+=`<div class="plan-item"><span class="nm"><span class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</span><br><span class="muted">${esc(mus(e))}</span></span>
-      <span class="muted">sets</span><input type="number" min="1" value="${it.sets}" onchange="setIt(${di},${ii},'sets',this.value)">
-      <span class="muted">reps</span><input type="number" min="1" value="${it.rmin}" onchange="setIt(${di},${ii},'rmin',this.value)">–<input type="number" min="1" value="${it.rmax}" onchange="setIt(${di},${ii},'rmax',this.value)">
-      <span class="muted">rest</span><input type="number" min="0" step="15" value="${it.rest}" onchange="setIt(${di},${ii},'rest',this.value)">
-      <button class="sm" onclick="planSwap(${di},${ii})">🔀</button><button class="sm" onclick="planPick(${di},${ii})">🔎</button>
-      <button class="sm" onclick="planMove(${di},${ii},-1)">↑</button><button class="sm" onclick="planMove(${di},${ii},1)">↓</button>
-      <button class="sm danger" onclick="S.plan.days[${di}].items.splice(${ii},1);save();render()">✕</button></div>`;});
-    h+=`<div class="row" style="margin-top:8px"><button class="sm" onclick="planPick(${di},-1)">+ Add exercise</button></div></div>`;
+      h+=`<div class="plan-item">${imgOf(e)}<span class="nm"><span class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</span><br><span class="muted">${it.sets} × ${it.rmin}–${it.rmax} · ${it.rest}s rest</span></span>
+      <button class="icon" onclick="planMenu(${di},${ii})" aria-label="More">${DOTS}</button></div>`;});
+    h+=`<button class="link" onclick="planPick(${di},-1)">+ Add exercise</button></div>`;
   });
   const dt=Object.keys(DAYS).map(n=>`<option>${n}</option>`).join('');
   h+=`<div class="card row"><select id="newDay"><option value="">Empty day</option>${dt}</select><button onclick="addDay()">+ Add day</button></div>`;
   $('#view').innerHTML=h;
 }
+function planMenu(di,ii){const it=S.plan.days[di].items[ii];
+  openModal(`<h3 class="sheet-title">${esc((BYID[it.id]||{}).n||'')}</h3>
+   <div class="edit-grid"><label>Sets<input type="number" min="1" value="${it.sets}" onchange="setIt(${di},${ii},'sets',this.value)"></label>
+   <label>Min reps<input type="number" min="1" value="${it.rmin}" onchange="setIt(${di},${ii},'rmin',this.value)"></label>
+   <label>Max reps<input type="number" min="1" value="${it.rmax}" onchange="setIt(${di},${ii},'rmax',this.value)"></label>
+   <label>Rest (s)<input type="number" min="0" step="15" value="${it.rest}" onchange="setIt(${di},${ii},'rest',this.value)"></label></div>
+   <div class="sheet">${[['Swap for a similar exercise',`planSwap(${di},${ii})`],['Choose a different exercise',`planPick(${di},${ii})`],['Move up',`planMove(${di},${ii},-1)`],['Move down',`planMove(${di},${ii},1)`],
+     ['Remove from plan',`S.plan.days[${di}].items.splice(${ii},1);S.current=null;save();render()`,'danger']].map(([l,f,c])=>`<button class="${c||''}" onclick="closeModal();${f}">${l}</button>`).join('')}</div>
+   <button class="pri wide" onclick="closeModal();render()">Done</button>`);}
 function setIt(di,ii,k,v){S.plan.days[di].items[ii][k]=Math.max(0,+v||0);save();S.current=null;}
 function planSwap(di,ii){swapItem(S.plan.days[di].items,ii);S.current=null;save();render();}
 function planPick(di,ii){picker(id=>{const a=S.plan.days[di].items;if(ii<0)a.push(itemFor(id));else a[ii].id=id;S.current=null;save();render();});}
@@ -268,11 +279,11 @@ function filtered(){const q=F.q.toLowerCase(),fav=new Set(S.favs);
    .sort((a,b)=>(STAPLES.has(b.id)-STAPLES.has(a.id))||a.n.localeCompare(b.n));}
 const sel=(k,obj,ph)=>`<select onchange="F.${k}=this.value;F.lim=60;renderList()"><option value="">${ph}</option>${Object.entries(obj).map(([v,l])=>`<option value="${esc(v)}" ${F[k]===v?'selected':''}>${l}</option>`).join('')}</select>`;
 let pickCb=null;
-function filtersHtml(){return `<input class="grow" style="width:100%" placeholder="🔎 Search exercises (e.g. bench, curl, squat)" value="${esc(F.q)}" oninput="F.q=this.value;F.lim=60;renderList()">
+function filtersHtml(){return `<input class="grow" style="width:100%" placeholder="Search exercises" value="${esc(F.q)}" oninput="F.q=this.value;F.lim=60;renderList()">
   <div class="row" style="margin-top:8px">${sel('m',MUSCLES,'All muscles')}${sel('e',EQUIP,'All equipment')}${sel('l',LEVELS,'All levels')}${sel('c',CATS,'All types')}
   <label class="chk"><input type="checkbox" ${F.fav?'checked':''} onchange="F.fav=this.checked;renderList()">★ Favorites</label></div>`;}
 function vVaje(){pickCb=null;
-  $('#view').innerHTML=`<div class="card"><div class="row"><h2 class="grow">Exercise library</h2><button onclick="customForm()">+ My exercise</button></div>${filtersHtml()}</div><div class="card list" id="exList"></div>`;
+  $('#view').innerHTML=`<div class="card"><div class="row"><h2 class="grow title">Exercises</h2><button onclick="customForm()">+ My exercise</button></div>${filtersHtml()}</div><div class="card list" id="exList"></div>`;
   renderList();}
 function renderList(){const r=filtered(),fav=new Set(S.favs),ex=new Set(S.excluded);const el=$(pickCb?'#pickList':'#exList');if(!el)return;
   el.innerHTML=`<div class="muted">Found: ${r.length}</div>`+r.slice(0,F.lim).map(e=>`<div class="item ex">${imgOf(e)}<div class="grow">
@@ -315,7 +326,7 @@ function vDnevnik(){
   const ids=[...new Set(S.log.flatMap(l=>l.items.filter(i=>i.sets.some(s=>s.done)).map(i=>i.id)))];
   if(!progId&&ids.length)progId=ids[0];
   const wk=thisWeek(),wkVol=wk.reduce((a,l)=>a+(l.vol||0),0);
-  let h=`<div class="card"><h2>Log</h2><div class="stats"><div><b>${wk.length}/${S.settings.days}</b><span>this week</span></div><div><b>${streak()}</b><span>week streak</span></div><div><b>${Math.round(wkVol).toLocaleString()}</b><span>kg this week</span></div><div><b>${S.log.length}</b><span>total</span></div></div></div>`;
+  let h=`<div class="card"><h2 class="title">Progress</h2><div class="stats"><div><b>${wk.length}/${S.settings.days}</b><span>this week</span></div><div><b>${streak()}</b><span>week streak</span></div><div><b>${Math.round(wkVol).toLocaleString()}</b><span>kg this week</span></div><div><b>${S.log.length}</b><span>total</span></div></div></div>`;
   h+=`<div class="card"><h3>Muscle recovery</h3><div class="muted">Based on when you last trained each muscle (about 72 h to fully recover).</div>${recovery()}</div>`;
   h+=`<div class="card"><h3>Sets per muscle this week</h3><div class="muted">For muscle growth aim for about 10–20 working sets per muscle per week.</div>${weekSets(wk)}</div>`;
   if(ids.length){const b=bestOf(progId);h+=`<div class="card"><h3>Progress per exercise</h3><select onchange="progId=this.value;render()">${ids.map(i=>`<option value="${esc(i)}" ${i===progId?'selected':''}>${esc((BYID[i]||{}).n||i)}</option>`).join('')}</select>
@@ -355,7 +366,7 @@ function lineChart(pts,label){if(!pts.length)return'';
 // ---------- nastavitve ----------
 function vNast(){const s=S.settings;
   const radio=(k,obj)=>Object.entries(obj).map(([v,l])=>`<label class="chk"><input type="radio" name="${k}" ${String(s[k])===String(v)?'checked':''} onchange="setS('${k}','${v}')">${typeof l==='object'?l.l:l}</label>`).join('');
-  $('#view').innerHTML=`<div class="card"><h2>Settings</h2>
+  $('#view').innerHTML=`<div class="card"><h2 class="title">Settings</h2>
   <div class="field"><b>Goal</b>${radio('goal',GOALS)}<div class="muted">Choosing a goal sets sets, reps and rest (you can change them below).</div></div>
   <div class="field"><b>Workouts per week</b>${radio('days',{2:'2',3:'3',4:'4',5:'5',6:'6'})}</div>
   <div class="field"><b>Training split</b>${radio('split',Object.fromEntries(Object.entries(SPLITS).map(([k,v])=>[k,v.l])))}</div>
@@ -369,9 +380,9 @@ function vNast(){const s=S.settings;
     <span>Reps</span><input type="number" min="1" value="${s.rmin}" onchange="setS('rmin',this.value)">–<input type="number" min="1" value="${s.rmax}" onchange="setS('rmax',this.value)">
     <span>Rest (s)</span><input type="number" min="0" step="15" value="${s.rest}" onchange="setS('rest',this.value)"></div>
     <label class="chk"><input type="checkbox" ${s.timer?'checked':''} onchange="S.settings.timer=this.checked;save()">Automatic rest timer after each set</label></div>
-  <button class="pri" onclick="if(!S.plan||confirm('Build a new plan with these settings? The current plan will be replaced (your log stays).')){generatePlan();go('plan');}">🎲 Build plan from these settings</button></div>
+  <button class="pri" onclick="if(!S.plan||confirm('Build a new plan with these settings? The current plan will be replaced (your log stays).')){generatePlan();go('plan');}">Build plan</button></div>
   <div class="card"><h3>Backup</h3><div class="muted">Your data is stored only in this browser. Make a backup now and then.</div>
-   <div class="row" style="margin-top:8px"><button onclick="exportData()">⬇️ Export</button><label class="btn">⬆️ Import<input type="file" accept=".json" hidden onchange="importData(this.files[0])"></label>
+   <div class="row" style="margin-top:8px"><button onclick="exportData()">Export</button><label class="btn">Import<input type="file" accept=".json" hidden onchange="importData(this.files[0])"></label>
    <button class="danger" onclick="if(confirm('Really delete EVERYTHING (plan, log, settings)?')){localStorage.removeItem(KEY);S=load();index();render();}">Delete all</button></div>
    <p class="muted">Favorites: ${S.favs.length} · excluded: ${S.excluded.length} ${S.excluded.length?`<button class="sm" onclick="S.excluded=[];save();render()">Clear excluded</button>`:''} · my exercises: ${S.custom.length}</p></div>
   <div class="card muted">Exercise database (${window.EXERCISES.length} exercises, images and instructions): <a style="color:var(--acc)" href="https://github.com/yuhonas/free-exercise-db" target="_blank">free-exercise-db</a>, license: Unlicense (public domain). Muscle illustrations: <a href="https://github.com/giavinh79/react-body-highlighter" target="_blank">react-body-highlighter</a> (MIT).</div>`;

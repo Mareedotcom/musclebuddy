@@ -71,7 +71,19 @@ index();
 const $ = s => document.querySelector(s);
 const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const today = () => new Date().toISOString().slice(0,10);
-const imgOf = e => e && e.img && e.img[0] ? `<img loading="lazy" src="${IMG+e.img[0]}" onerror="this.outerHTML='<div class=noimg>🏋️</div>'">` : '<div class="noimg">🏋️</div>';
+// Prikaz mišic na ilustraciji telesa (spredaj + zadaj)
+const MAP = {chest:['a:chest'],shoulders:['a:front_deltoids','p:back_deltoids'],triceps:['a:triceps','p:triceps'],biceps:['a:biceps'],
+  lats:['p:upper_back'],'middle back':['p:upper_back'],'lower back':['p:lower_back'],traps:['p:trapezius'],quadriceps:['a:quadriceps'],
+  hamstrings:['p:hamstring'],glutes:['p:gluteal'],calves:['a:calves','p:calves','p:left_soleus','p:right_soleus'],abdominals:['a:abs','a:obliques'],
+  forearms:['a:forearm','p:forearm'],adductors:['p:adductor'],abductors:['a:abductors'],neck:['a:neck']};
+function bodySvg(prim,sec,cls){const lvl={};for(const m of sec||[])for(const k of MAP[m]||[])lvl[k]=1;for(const m of prim||[])for(const k of MAP[m]||[])lvl[k]=2;
+  const fig=(side,key,dx)=>side.map(([n,ps])=>ps.map(pt=>`<polygon points="${pt}" transform="translate(${dx} 0)" class="${n==='head'||n==='knees'?'bh':lvl[key+':'+n]===2?'b2':lvl[key+':'+n]===1?'b1':'b0'}"/>`).join('')).join('');
+  if(cls&&cls.startsWith('t-')){const [,sd,part]=cls.split('-');const vb=part==='lo'?'150 980 700 1000':'120 180 760 860';
+    return `<svg class="body" viewBox="${vb}" preserveAspectRatio="xMidYMid slice">${sd==='front'?fig(BODY.anterior,'a',0):fig(BODY.posterior,'p',0)}</svg>`;}
+  return `<svg class="${cls||'body'}" viewBox="-20 0 2040 2200">${fig(BODY.anterior,'a',0)}${fig(BODY.posterior,'p',1000)}</svg>`;}
+const sideOf = e => (e&&e.p||[]).some(m=>(MAP[m]||[]).some(k=>k[0]==='a'))?'front':'back';
+const LEGS=new Set(['quadriceps','hamstrings','glutes','calves','adductors','abductors']);
+const imgOf = e => `<div class="thumb">${bodySvg(e&&e.p,e&&e.s,'t-'+sideOf(e)+'-'+((e&&e.p||[]).some(m=>LEGS.has(m))?'lo':'up'))}</div>`;
 const mus = e => (e.p||[]).map(m=>MUSCLES[m]||m).join(', ');
 
 // ---------- generator ----------
@@ -157,6 +169,8 @@ function vTrening(){
   let h=`<div class="card"><div class="row"><h2 class="grow">Today's workout</h2><select onchange="switchDay(+this.value)">${opts}</select></div>
     <div class="row"><span class="muted grow">${c.date} · ${c.items.length} exercises · goal: ${GOALS[S.settings.goal].l}</span><b id="elapsed"></b><button class="sm" onclick="plates()">🧮 Plates</button></div></div>`;
   if(!c.start)c.start=Date.now();
+  {const pm=new Set(),sm=new Set();for(const it of c.items){const e=BYID[it.id];if(e){e.p.forEach(m=>pm.add(m));e.s.forEach(m=>sm.add(m));}}
+   h+=`<div class="card today"><div class="todaymap">${bodySvg([...pm],[...sm],'body')}</div><div><h3>Muscles worked</h3><div>${[...pm].map(m=>`<span class="tag on">${MUSCLES[m]||m}</span>`).join('')}</div></div></div>`;}
   c.items.forEach((it,i)=>{
     const e=BYID[it.id]||{n:'(unknown exercise)',p:[]};const last=lastOf(it.id);const sg=sugg(it.id,it.rmax);let n=0;
     h+=`<div class="card"><div class="ex">${imgOf(e)}<div class="grow"><div class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</div>
@@ -254,7 +268,7 @@ function filtered(){const q=F.q.toLowerCase(),fav=new Set(S.favs);
    .sort((a,b)=>(STAPLES.has(b.id)-STAPLES.has(a.id))||a.n.localeCompare(b.n));}
 const sel=(k,obj,ph)=>`<select onchange="F.${k}=this.value;F.lim=60;renderList()"><option value="">${ph}</option>${Object.entries(obj).map(([v,l])=>`<option value="${esc(v)}" ${F[k]===v?'selected':''}>${l}</option>`).join('')}</select>`;
 let pickCb=null;
-function filtersHtml(){return `<input class="grow" placeholder="🔎 Search exercises (e.g. bench, curl, squat)" value="${esc(F.q)}" oninput="F.q=this.value;F.lim=60;renderList()">
+function filtersHtml(){return `<input class="grow" style="width:100%" placeholder="🔎 Search exercises (e.g. bench, curl, squat)" value="${esc(F.q)}" oninput="F.q=this.value;F.lim=60;renderList()">
   <div class="row" style="margin-top:8px">${sel('m',MUSCLES,'All muscles')}${sel('e',EQUIP,'All equipment')}${sel('l',LEVELS,'All levels')}${sel('c',CATS,'All types')}
   <label class="chk"><input type="checkbox" ${F.fav?'checked':''} onchange="F.fav=this.checked;renderList()">★ Favorites</label></div>`;}
 function vVaje(){pickCb=null;
@@ -269,10 +283,11 @@ function renderList(){const r=filtered(),fav=new Set(S.favs),ex=new Set(S.exclud
 function picker(cb){F.lim=60;openModal(`<h2>Choose an exercise</h2>${filtersHtml()}<div class="list" id="pickList" style="margin-top:10px"></div>`);pickCb=cb;renderList();}
 function choose(id){const cb=pickCb;closeModal();cb&&cb(id);}
 function showEx(id){const e=BYID[id];if(!e)return;const fav=S.favs.includes(id),ex=S.excluded.includes(id);
-  openModal(`<h2>${esc(e.n)}</h2>${e.img&&e.img.length?`<div class="imgs">${e.img.map(i=>`<img src="${IMG+i}">`).join('')}</div>`:''}
+  openModal(`<h2>${esc(e.n)}</h2><div class="bigmap">${bodySvg(e.p,e.s,'body big')}<div class="legend"><span><i class="l2"></i>Primary</span><span><i class="l1"></i>Secondary</span></div></div>
    <p><span class="tag">Primary: ${esc(mus(e))}</span>${e.s&&e.s.length?`<span class="tag">Secondary: ${esc(e.s.map(m=>MUSCLES[m]||m).join(', '))}</span>`:''}
    <span class="tag">${EQUIP[e.e]||esc(e.e)}</span><span class="tag">${LEVELS[e.l]||''}</span><span class="tag">${CATS[e.c]||esc(e.c)}</span></p>
-   <ol>${(e.i||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>${exHistory(id)}
+   <h3>How to perform</h3><ol>${(e.i||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+   ${e.img&&e.img.length?`<details class="demo"><summary>Show demonstration photos</summary><div class="imgs">${e.img.map(i=>`<img loading="lazy" src="${IMG+i}">`).join('')}</div></details>`:''}${exHistory(id)}
    <div class="row"><button class="${fav?'on':''}" onclick="toggle('favs','${esc(id)}')">★ ${fav?'Favorite':'Add to favorites'}</button>
    <button class="${ex?'on':''}" onclick="toggle('excluded','${esc(id)}')">🚫 ${ex?'Never suggested':'Never suggest'}</button>
    ${S.plan?`<button onclick="addToToday('${esc(id)}')">+ Add to today</button><select onchange="if(this.value!==''){S.plan.days[+this.value].items.push(itemFor('${esc(id)}'));S.current=null;save();closeModal();render();}"><option value="">+ Add to plan (day)…</option>${S.plan.days.map((d,i)=>`<option value="${i}">${esc(d.name)}</option>`).join('')}</select>`:''}
@@ -359,7 +374,7 @@ function vNast(){const s=S.settings;
    <div class="row" style="margin-top:8px"><button onclick="exportData()">⬇️ Export</button><label class="btn">⬆️ Import<input type="file" accept=".json" hidden onchange="importData(this.files[0])"></label>
    <button class="danger" onclick="if(confirm('Really delete EVERYTHING (plan, log, settings)?')){localStorage.removeItem(KEY);S=load();index();render();}">Delete all</button></div>
    <p class="muted">Favorites: ${S.favs.length} · excluded: ${S.excluded.length} ${S.excluded.length?`<button class="sm" onclick="S.excluded=[];save();render()">Clear excluded</button>`:''} · my exercises: ${S.custom.length}</p></div>
-  <div class="card muted">Exercise database (${window.EXERCISES.length} exercises, images and instructions): <a style="color:var(--acc)" href="https://github.com/yuhonas/free-exercise-db" target="_blank">free-exercise-db</a>, license: Unlicense (public domain).</div>`;
+  <div class="card muted">Exercise database (${window.EXERCISES.length} exercises, images and instructions): <a style="color:var(--acc)" href="https://github.com/yuhonas/free-exercise-db" target="_blank">free-exercise-db</a>, license: Unlicense (public domain). Muscle illustrations: <a href="https://github.com/giavinh79/react-body-highlighter" target="_blank">react-body-highlighter</a> (MIT).</div>`;
 }
 function setS(k,v){const s=S.settings;s[k]=['goal','split','level'].includes(k)?v:+v;
   if(k==='goal')Object.assign(s,{sets:GOALS[v].sets,rmin:GOALS[v].rmin,rmax:GOALS[v].rmax,rest:GOALS[v].rest});save();if(['goal'].includes(k))render();}

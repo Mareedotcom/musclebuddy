@@ -19,3 +19,5 @@ Dvoklikni datoteko `index.html` v tej mapi. Odpre se v brskalniku (Safari/Chrome
 
 ## Vir podatkov
 Baza vaj: [free-exercise-db](https://github.com/yuhonas/free-exercise-db), licenca Unlicense (javna domena).
+
+Ilustracije mišic: [react-body-highlighter](https://github.com/giavinh79/react-body-highlighter), licenca MIT.

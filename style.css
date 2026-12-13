@@ -123,3 +123,18 @@ input.note{width:100%;margin-top:10px;font-size:14px;background:transparent;bord
 svg.chart{width:100%;height:170px;background:var(--card2);border:1px solid var(--line);border-radius:14px;margin-top:8px}
 .plate{display:inline-block;background:var(--acc-soft);color:var(--acc);border:1px solid rgba(52,211,153,.4);border-radius:10px;padding:6px 11px;margin:3px;font-weight:750}
 @media(max-width:480px){.stats b{font-size:16px}.bar span{width:92px}main{padding:12px 10px}.card{padding:14px}}
+
+/* ilustracija mišic */
+.thumb{width:72px;height:72px;flex-shrink:0;border-radius:16px;background:radial-gradient(circle at 50% 30%,#1f2935,#151c25);border:1px solid var(--line);overflow:hidden}
+svg.body{width:100%;height:100%}
+svg.body polygon{stroke:#0a0d12;stroke-width:6;stroke-linejoin:round}
+.b0{fill:#2b3644}.bh{fill:#222b36}.b1{fill:#25705a}.b2{fill:#34d399;filter:drop-shadow(0 0 18px rgba(52,211,153,.6))}
+.bigmap{background:radial-gradient(circle at 50% 35%,#1d2833,#121821 70%);border:1px solid var(--line);border-radius:20px;padding:16px;margin:8px 0 14px;text-align:center}
+svg.body.big{height:300px;width:auto;max-width:100%}
+.legend{display:flex;gap:16px;justify-content:center;margin-top:8px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend .l2{background:#34d399}.legend .l1{background:#25705a}
+details.demo{margin:10px 0;color:var(--mut)}details.demo summary{cursor:pointer;font-size:13px}
+.card.today{display:flex;gap:14px;align-items:center}
+.todaymap{width:110px;height:120px;flex-shrink:0}
+.tag.on{background:var(--acc-soft);color:var(--acc);border-color:rgba(52,211,153,.35)}

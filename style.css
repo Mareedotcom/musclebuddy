@@ -218,3 +218,20 @@ details.adv summary::after{content:"›";transition:transform .2s;font-size:20px
 details.adv[open] summary::after{transform:rotate(90deg)}
 details.adv summary::-webkit-details-marker{display:none}
 details.adv[open] summary{margin-bottom:10px}
+/* sticky workout bar (iOS nav-bar style) */
+.wbar{position:sticky;top:calc(env(safe-area-inset-top) + 52px);z-index:3;display:flex;align-items:center;gap:10px;margin:0 -16px 6px;padding:8px 16px;background:var(--hdr);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+.wb-time{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;color:var(--acc)}
+.wb-ring{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+.wb-ring b{color:var(--txt)}
+.wb-ring svg{width:26px;height:26px;transform:rotate(-90deg)}
+.rg-bg{fill:none;stroke:var(--card3);stroke-width:5}
+.rg-fg{fill:none;stroke:var(--acc);stroke-width:5;stroke-linecap:round;transition:stroke-dasharray .4s}
+.wb-finish{background:var(--acc);color:var(--acc-ink);border:0;border-radius:999px;padding:7px 16px;font-weight:700;font-size:14px}
+.po{display:flex;flex-direction:column;gap:3px}
+.po span{color:var(--mut);font-size:13.5px;font-weight:500}
+/* iOS inset-grouped settings */
+.card.settings{background:none;padding:0}
+.card.settings>.field,.card.settings>details.adv{background:var(--card);border-radius:16px;padding:14px 16px;margin:0 0 12px;border:0}
+.card.settings>details.adv .field{padding:0;margin:0 0 14px}
+.card.settings>.pri{width:100%;padding:15px;font-size:16px;border-radius:14px}
+#toast{top:calc(env(safe-area-inset-top) + 112px)}

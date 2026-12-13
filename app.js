@@ -425,7 +425,7 @@ function vNast(){const s=S.settings;
    <div class="row" style="margin-top:8px"><button onclick="exportData()">Export</button><label class="btn">Import<input type="file" accept=".json" hidden onchange="importData(this.files[0])"></label>
    <button class="danger" onclick="if(confirm('Really delete EVERYTHING (plan, log, settings)?')){localStorage.removeItem(KEY);S=load();index();render();}">Delete all</button></div>
    <p class="muted">Favorites: ${S.favs.length} · excluded: ${S.excluded.length} ${S.excluded.length?`<button class="sm" onclick="S.excluded=[];save();render()">Clear excluded</button>`:''} · my exercises: ${S.custom.length}</p></div>
-  <div class="card muted">Exercise database (${window.EXERCISES.length} exercises, images and instructions): <a style="color:var(--acc)" href="https://github.com/yuhonas/free-exercise-db" target="_blank">free-exercise-db</a>, license: Unlicense (public domain). Muscle illustrations: <a href="https://github.com/giavinh79/react-body-highlighter" target="_blank">react-body-highlighter</a> (MIT).</div>`;
+  <div class="card muted">Exercise database (${window.EXERCISES.length} exercises, images and instructions): <a style="color:var(--acc)" href="https://github.com/yuhonas/free-exercise-db" target="_blank">free-exercise-db</a>, license: Unlicense (public domain). Muscle illustrations: <a href="https://github.com/giavinh79/react-body-highlighter" target="_blank">react-body-highlighter</a> (MIT).<div class="credit">Developed by <b>Maree</b></div></div>`;
 }
 function tglDay(i,g,on){const md=S.settings.mydays;while(md.length<=i)md.push([]);const a=md[i],j=a.indexOf(g);if(on&&j<0)a.push(g);if(!on&&j>=0)a.splice(j,1);save();}
 function setS(k,v){const s=S.settings;

@@ -147,4 +147,4 @@ label.chk.sm:has(input:checked){background:var(--acc)}
 .card.ss-bottom{border-top-left-radius:6px;border-top-right-radius:6px;box-shadow:inset 3px 0 0 var(--acc)}
 #toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--acc);color:var(--acc-ink);font-weight:700;padding:12px 20px;border-radius:999px;z-index:6;transition:all .25s;pointer-events:none;max-width:90vw;text-align:center}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-.credit{text-align:center;color:var(--faint);font-size:12.5px;padding:8px 0 16px;letter-spacing:.02em}.credit b{color:var(--mut);font-weight:650}
+.credit{text-align:center;color:var(--faint);font-size:12.5px;padding:14px 0 2px;letter-spacing:.02em}.credit b{color:var(--mut);font-weight:650}

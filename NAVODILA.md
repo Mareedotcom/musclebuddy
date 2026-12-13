@@ -10,7 +10,8 @@ Dvoklikni datoteko `index.html` v tej mapi. Odpre se v brskalniku (Safari/Chrome
 - **Workout**: današnji trening; vpiši kg in ponovitve, odkljukaj serijo (sproži štoparico za odmor). Vaje lahko zamenjaš (Swap), izbereš drugo (Choose), dodaš, odstraniš ali premakneš. Na koncu **Finish workout**.
 - **Plan**: uredi vsak dan (ime, vaje, serije, ponovitve, odmor), dodaj ali izbriši dneve.
 - **Exercises**: 887 vaj s slikami in navodili, iskanje in filtri; ★ priljubljene (pogosteje predlagane), 🚫 Never suggest, **+ My exercise** (lastna vaja).
-- **Log**: opravljeni treningi in graf napredka po vaji.
+- **Log**: statistika tedna, zaporedni tedni, obnova mišic, serije na mišico, osebni rekordi, graf napredka, telesna teža.
+- **Pametno**: samodejno dvigne težo, ko dosežeš zgornjo mejo ponovitev; ogrevalne serije (Warm-up); kalkulator ploščic (Plates); opombe pri vajah; štoparica trajanja treninga.
 
 ## Pomembno
 - Podatki so shranjeni samo v brskalniku na tej napravi. V Settings občasno pritisni **Export** (varnostna kopija).

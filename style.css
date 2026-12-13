@@ -48,3 +48,13 @@ table.sets input[type=checkbox]{width:22px;height:22px;accent-color:var(--acc)}
 .plan-item .nm{flex:1;min-width:150px}
 svg.chart{width:100%;height:160px;background:var(--card2);border-radius:10px}
 @media(min-width:700px){.modal-box{border-radius:16px;margin-bottom:5vh}#modal{align-items:center}}
+.hint{color:var(--acc);font-size:13px;margin-top:3px}
+input.note{width:100%;margin-top:8px;font-size:14px}
+table.sets tr.wu td:first-child{color:#f5c542;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0}
+.stats div{background:var(--card2);border-radius:10px;padding:8px;text-align:center}
+.stats b{display:block;font-size:17px}.stats span{font-size:11px;color:var(--mut)}
+.bars{margin-top:8px}.bar{display:flex;align-items:center;gap:8px;font-size:13px;margin:4px 0}
+.bar span{width:110px;flex-shrink:0}.bar div{flex:1;height:8px;background:var(--card2);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%}.bar em{width:44px;text-align:right;font-style:normal;color:var(--mut)}
+.plate{display:inline-block;background:var(--acc2);border-radius:6px;padding:4px 8px;margin:2px;font-weight:700}

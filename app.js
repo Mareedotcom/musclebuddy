@@ -49,7 +49,9 @@ const GROUPS = {Chest:['chest C','chest C','chest','chest'],Back:['lats C','midd
   Shoulders:['shoulders C','shoulders','shoulders','shoulders'],Biceps:['biceps','biceps','biceps','forearms'],Triceps:['triceps','triceps','triceps','triceps'],
   Legs:['quadriceps C','hamstrings C','quadriceps','glutes','hamstrings','calves'],Glutes:['glutes C','glutes','glutes'],Abs:['abdominals','abdominals','abdominals'],
   Traps:['traps','traps'],Calves:['calves','calves'],Forearms:['forearms','forearms']};
-const PAIRS = [['Chest','Triceps'],['Back','Biceps'],['Legs','Abs'],['Shoulders','Traps'],['Chest','Back'],['Biceps','Triceps'],['Legs','Shoulders']];
+// Uporabnikova delitev: Biceps+Triceps, Prsi+Hrbet, Trebuh+Ramena (ponavlja se v krogu)
+const MYSPLIT = [['Biceps','Triceps'],['Chest','Back'],['Abs','Shoulders']];
+const PAIRS = Array.from({length:7},(_,i)=>MYSPLIT[i%3]);
 // Znane osnovne vaje dobijo prednost pri sestavljanju treninga
 const STAPLES = new Set(['Barbell_Bench_Press_-_Medium_Grip','Barbell_Incline_Bench_Press_-_Medium_Grip','Dumbbell_Bench_Press',
  'Machine_Bench_Press','Dumbbell_Flyes','Incline_Dumbbell_Flyes','Butterfly','Flat_Bench_Cable_Flyes','Pushups','Dips_-_Chest_Version',
@@ -389,7 +391,7 @@ function vNast(){const s=S.settings;
   <div class="field"><b>Workouts per week</b>${radio('days',{2:'2',3:'3',4:'4',5:'5',6:'6',7:'7 (every day)'})}</div>
   <div class="field"><b>Training split</b>${radio('split',Object.fromEntries(Object.entries(SPLITS).map(([k,v])=>[k,v.l])))}
     ${s.split==='mine'?`<div class="daybuilder">${Array.from({length:s.days},(_,i)=>{const sel=s.mydays[i]||[];return `<div class="dayrow"><div class="daylbl">Day ${i+1}</div><div>${Object.keys(GROUPS).map(g=>`<label class="chk sm"><input type="checkbox" ${sel.includes(g)?'checked':''} onchange="tglDay(${i},'${g}',this.checked)">${g}</label>`).join('')}</div></div>`;}).join('')}
-      <button class="link" onclick="S.settings.mydays=PAIRS.map(p=>[...p]);save();render()">Reset to suggested pairs</button></div>`:''}</div>
+      <button class="link" onclick="S.settings.mydays=PAIRS.map(p=>[...p]);save();render()">Reset to my split (Biceps + Triceps · Chest + Back · Abs + Shoulders)</button></div>`:''}</div>
   <div class="field"><b>Level</b>${radio('level',LEVELS)}</div>
   <div class="field"><b>Equipment you have</b><div>${Object.keys(PRESETS).map(p=>`<button class="sm" onclick="S.settings.equip=[...PRESETS['${p}']];save();render()">${p}</button>`).join(' ')}</div>
     ${Object.entries(EQUIP).map(([v,l])=>`<label class="chk"><input type="checkbox" ${s.equip.includes(v)?'checked':''} onchange="tgl('equip','${v}',this.checked)">${l}</label>`).join('')}</div>

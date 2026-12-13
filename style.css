@@ -152,3 +152,4 @@ label.chk.sm:has(input:checked){background:var(--acc)}
 .ss-tgl input{accent-color:var(--acc);width:16px;height:16px;margin:0}
 .warn{color:var(--gold);font-size:13px;margin-top:2px;font-weight:600}
 .tag.warn-tag{background:rgba(245,192,74,.12);color:var(--gold)}
+.foot{color:var(--faint);font-size:12px;margin-top:6px}

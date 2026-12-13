@@ -37,13 +37,13 @@ const DAYS = {
   'Shoulders':['shoulders C','shoulders','shoulders','shoulders','traps','abdominals'],
   'Arms':['biceps','triceps','biceps','triceps','biceps','triceps']};
 const SPLITS = {
-  auto:{l:'Automatic (based on days)'},
+  auto:{l:'Automatic'},
   fb:{l:'Full body',d:['Full body']},
   ul:{l:'Upper / Lower',d:['Upper body','Lower body']},
   ppl:{l:'Push / Pull / Legs',d:['Push','Pull','Legs']},
-  pplul:{l:'Push / Pull / Legs + Upper / Lower',d:['Push','Pull','Legs','Upper body','Lower body']},
-  bro:{l:'Body part split (Chest, Back, Legs, Shoulders, Arms)',d:['Chest','Back','Legs','Shoulders','Arms']},
-  mine:{l:'I choose muscle groups for each day (e.g. Biceps + Triceps)'}};
+  pplul:{l:'PPL + Upper / Lower',d:['Push','Pull','Legs','Upper body','Lower body']},
+  bro:{l:'Body part split',d:['Chest','Back','Legs','Shoulders','Arms']},
+  mine:{l:'Custom (pick muscles per day)'}};
 // Mišične skupine, ki jih uporabnik sam razporedi po dnevih
 const GROUPS = {Chest:['chest C','chest C','chest','chest'],Back:['lats C','middle back C','lats','middle back','lower back'],
   Shoulders:['shoulders C','shoulders','shoulders','shoulders'],Biceps:['biceps','biceps','biceps','biceps'],Triceps:['triceps','triceps','triceps','triceps'],
@@ -233,10 +233,10 @@ function vTrening(){
   c.items.forEach((it,i)=>{
     const e=BYID[it.id]||{n:'(unknown exercise)',p:[]};const last=lastOf(it.id);const sg=sugg(it.id,it.rmax);let n=0;const prev=last?last.sets:[];
     const pi=partnerOf(i), first=pi>i, inSS=pi>=0;
-    if(first)h+=`<div class="ss-label">Superset ${it.ss} · no rest between these two</div>`;
+    if(first)h+=`<div class="ss-label">Superset ${it.ss}</div>`;
     h+=`<div class="card${inSS?(first?' ss-top':' ss-bottom'):''}"><div class="ex">${imgOf(e)}<div class="grow"><div class="ex-name" onclick="showEx('${esc(it.id)}')">${esc(e.n)}</div>
       <div class="muted">${it.sets.filter(s=>!s.wu).length} × ${it.rmin}–${it.rmax} reps · ${it.rest}s rest</div>
-      ${sg.up?`<div class="hint">+${sg.inc} kg — you hit all reps last time</div>`:''}${it.sup?`<div class="hint">Strengthens around your ${INJURIES[it.sup].l.toLowerCase()} — use light weight</div>`:''}${!it.sup&&injuryOf(e)?`<div class="warn">May stress your ${injuryOf(e).toLowerCase()} — tap ••• to swap</div>`:''}</div>
+      ${sg.up?`<div class="hint">+${sg.inc} kg</div>`:''}${it.sup?`<div class="hint">${INJURIES[it.sup].l} support · light weight</div>`:''}${!it.sup&&injuryOf(e)?`<div class="warn">May stress ${injuryOf(e).toLowerCase()}</div>`:''}</div>
       <button class="icon" onclick="exMenu(${i})" aria-label="More">${DOTS}</button></div>
       ${S.settings.logSets?`<table class="sets"><tr><th>Set</th><th>Previous</th><th>kg</th><th>Reps</th><th></th></tr>
       ${it.sets.map((s,j)=>{const k=s.wu?-1:n++;const p=k>=0&&prev[k]?`${prev[k].w||0} × ${prev[k].r||0}`:'—';return `<tr class="${s.done?'done':''}${s.wu?' wu':''}"><td>${s.wu?'W':k+1}</td><td class="prev">${s.wu?'':p}</td><td><input type="number" inputmode="decimal" step="0.5" placeholder="0" value="${esc(s.w)}" onchange="setVal(${i},${j},'w',this.value)"></td>
@@ -291,7 +291,7 @@ function finish(){
   S.log.push({date:c.date,day:c.day,dur,vol:Math.round(vol),prs,items:c.items.map(it=>({id:it.id,name:(BYID[it.id]||{}).n,sets:it.sets,note:it.note||''}))});
   S.dayIdx=(c.dayIdx+1)%S.plan.days.length;S.current=null;save();stopTimer();go('dnevnik');
   openModal(`<h2>Workout complete</h2><div class="stats">${c.start?`<div><b>${fmtT(dur)}</b><span>duration</span></div>`:''}${vol?`<div><b>${Math.round(vol).toLocaleString()} kg</b><span>volume</span></div>`:''}<div><b>${sets}</b><span>sets</span></div><div><b>${streak()}</b><span>week streak</span></div></div>
-    ${prs.length?`<h3>New personal records</h3>${prs.map(x=>`<div>🏆 ${esc(x)}</div>`).join('')}`:'<p class="muted">Keep going — records come with consistency.</p>'}`);
+    ${prs.length?`<h3>New personal records</h3>${prs.map(x=>`<div>🏆 ${esc(x)}</div>`).join('')}`:''}`);
 }
 
 // ---------- odmor ----------
@@ -305,7 +305,7 @@ function vPlan(){
   if(!S.plan){go('trening');return;}
   let h=`<div style="margin-bottom:14px"><div class="row"><h2 class="grow title" style="margin:4px 0 4px">Plan</h2>
     <button onclick="if(confirm('Build a completely new plan from your settings? The current plan will be replaced.')){generatePlan();render();}">New plan</button></div>
-    <div class="muted">Tap a day name to rename it, or ••• to edit sets, reps and exercises.</div></div>`;
+    </div>`;
   S.plan.days.forEach((d,di)=>{
     h+=`<div class="card"><div class="row"><input class="grow dayname" value="${esc(d.name)}" onchange="S.plan.days[${di}].name=this.value;save()">
       ${d.ss?'<span class="tag on">Superset</span>':''}${di===S.dayIdx%S.plan.days.length?'<span class="tag">next</span>':''}
@@ -370,7 +370,7 @@ function showEx(id){const e=BYID[id];if(!e)return;const fav=S.favs.includes(id),
    <button class="${ex?'on':''}" onclick="toggle('excluded','${esc(id)}')">🚫 ${ex?'Never suggested':'Never suggest'}</button>
    ${S.plan?`<button onclick="addToToday('${esc(id)}')">+ Add to today</button><select onchange="if(this.value!==''){S.plan.days[+this.value].items.push(itemFor('${esc(id)}'));S.current=null;save();closeModal();render();}"><option value="">+ Add to plan (day)…</option>${S.plan.days.map((d,i)=>`<option value="${i}">${esc(d.name)}</option>`).join('')}</select>`:''}
    ${e.own?`<button class="danger" onclick="delCustom('${esc(id)}')">Delete my exercise</button>`:''}</div>
-   <p class="muted">Instructions from the open free-exercise-db database.</p>`);}
+   `);}
 function exHistory(id){const rows=S.log.filter(l=>l.items.some(x=>x.id===id&&work(x.sets).length));if(!rows.length)return'';const b=bestOf(id);
   return `<h3>Your history</h3><div class="muted">🏆 Best ${b.w} kg · est. 1RM ${b.e.toFixed(1)} kg</div>`+rows.slice(-6).reverse().map(l=>`<div class="muted">${l.date}: ${work(l.items.find(x=>x.id===id).sets).map(s=>`${s.w||0}kg×${s.r||0}`).join(', ')}</div>`).join('');}
 function toggle(k,id){const a=S[k],i=a.indexOf(id);i<0?a.push(id):a.splice(i,1);save();showEx(id);if(tab==='vaje')renderList();}
@@ -394,9 +394,9 @@ function vDnevnik(){
   if(!progId&&ids.length)progId=ids[0];
   const wk=thisWeek(),wkVol=wk.reduce((a,l)=>a+(l.vol||0),0);
   let h=`<div class="card"><h2 class="title">Progress</h2><div class="stats"><div><b>${wk.length}/${S.settings.days}</b><span>this week</span></div><div><b>${streak()}</b><span>week streak</span></div><div><b>${Math.round(wkVol).toLocaleString()}</b><span>kg this week</span></div><div><b>${S.log.length}</b><span>total</span></div></div></div>`;
-  h+=`<div class="card"><h3>Muscle recovery</h3><div class="muted">Based on when you last trained each muscle (about 72 h to fully recover).</div>${recovery()}</div>`;
-  h+=`<div class="card"><h3>Sets per muscle this week</h3><div class="muted">For muscle growth aim for about 10–20 working sets per muscle per week.</div>${weekSets(wk)}</div>`;
-  if(ids.length){const b=bestOf(progId);h+=`<div class="card"><h3>Progress per exercise</h3><select onchange="progId=this.value;render()">${ids.map(i=>`<option value="${esc(i)}" ${i===progId?'selected':''}>${esc((BYID[i]||{}).n||i)}</option>`).join('')}</select>
+  h+=`<div class="card"><h3>Recovery</h3>${recovery()}</div>`;
+  h+=`<div class="card"><h3>Weekly sets</h3>${weekSets(wk)}</div>`;
+  if(ids.length){const b=bestOf(progId);h+=`<div class="card"><h3>Progress</h3><select onchange="progId=this.value;render()">${ids.map(i=>`<option value="${esc(i)}" ${i===progId?'selected':''}>${esc((BYID[i]||{}).n||i)}</option>`).join('')}</select>
     <div class="muted" style="margin:6px 0">🏆 Best: ${b.w} kg · est. 1RM ${b.e.toFixed(1)} kg · best set volume ${b.v} kg</div>${chart(progId)}</div>`;}
   h+=`<div class="card"><h3>Body weight</h3><div class="row"><input id="bwIn" type="number" step="0.1" placeholder="kg"><button onclick="addBW()">Save</button>${S.bw.length?`<span class="muted">Last: ${S.bw[S.bw.length-1].w} kg (${S.bw[S.bw.length-1].d})</span>`:''}</div>${lineChart(S.bw.map(x=>({d:x.d,v:x.w})),'Body weight (kg)')}</div>`;
   h+=S.log.map((l,i)=>({l,i})).reverse().map(({l,i})=>`<div class="card"><div class="row"><b class="grow">${l.date} · ${esc(l.day)}</b><span class="muted">${l.dur?fmtT(l.dur)+' · ':''}${l.vol?l.vol.toLocaleString()+' kg':''}</span><button class="sm danger" onclick="if(confirm('Delete this entry?')){S.log.splice(${i},1);save();render();}">🗑</button></div>
@@ -434,12 +434,12 @@ function lineChart(pts,label){if(!pts.length)return'';
 function vNast(){const s=S.settings;
   const radio=(k,obj)=>Object.entries(obj).map(([v,l])=>`<label class="chk"><input type="radio" name="${k}" ${String(s[k])===String(v)?'checked':''} onchange="setS('${k}','${v}')">${typeof l==='object'?l.l:l}</label>`).join('');
   $('#view').innerHTML=`<div class="card"><h2 class="title">Settings</h2>
-  <div class="field"><b>About you</b>${radio('sex',Object.fromEntries(Object.entries(PROFILES).map(([k,v])=>[k,v.l])))}${s.sex?`<div class="muted">${PROFILES[s.sex].note}</div>`:'<div class="muted">Choose to get a plan tailored for you.</div>'}</div>
-  <div class="field"><b>Injuries or pain</b>${Object.entries(INJURIES).map(([k,v])=>`<label class="chk"><input type="checkbox" ${(s.injuries||[]).includes(k)?'checked':''} onchange="tglInj('${k}',this.checked)">${v.l}</label>`).join('')}
-    <div class="muted">Exercises that load these areas won't be suggested, and safer machine and cable exercises are preferred. Tap Build plan after changing.</div>
-    <label class="chk"><input type="checkbox" ${s.rehab!==false?'checked':''} onchange="S.settings.rehab=this.checked;save()">Add one light strengthening exercise for the injured area to each workout</label>
-    <div class="muted">This is not medical advice — follow your doctor or physio and stop if anything hurts.</div></div>
-  <div class="field"><b>Goal</b>${radio('goal',GOALS)}<div class="muted">Choosing a goal sets sets, reps and rest (you can change them below).</div></div>
+  <div class="field"><b>About you</b>${radio('sex',Object.fromEntries(Object.entries(PROFILES).map(([k,v])=>[k,v.l])))}</div>
+  <div class="field"><b>Injuries</b>${Object.entries(INJURIES).map(([k,v])=>`<label class="chk"><input type="checkbox" ${(s.injuries||[]).includes(k)?'checked':''} onchange="tglInj('${k}',this.checked)">${v.l}</label>`).join('')}
+    
+    <label class="chk"><input type="checkbox" ${s.rehab!==false?'checked':''} onchange="S.settings.rehab=this.checked;save()">Supportive exercise</label>
+    <div class="foot">Not medical advice. Stop if anything hurts.</div></div>
+  <div class="field"><b>Goal</b>${radio('goal',GOALS)}</div>
   <div class="field"><b>Workouts per week</b>${radio('days',{2:'2',3:'3',4:'4',5:'5',6:'6',7:'7 (every day)'})}</div>
   <div class="field"><b>Training split</b>${radio('split',Object.fromEntries(Object.entries(SPLITS).map(([k,v])=>[k,v.l])))}
     ${s.split==='mine'?`<div class="daybuilder">${Array.from({length:s.days},(_,i)=>{const sel=s.mydays[i]||[];return `<div class="dayrow"><div class="row"><div class="daylbl grow">Day ${i+1}</div>${sel.length>1?`<label class="ss-tgl"><input type="checkbox" ${daySS(i,sel)?'checked':''} onchange="S.settings.ssDays=S.settings.ssDays||[];S.settings.ssDays[${i}]=this.checked;save()">Superset</label>`:''}</div><div>${Object.keys(GROUPS).map(g=>`<label class="chk sm"><input type="checkbox" ${sel.includes(g)?'checked':''} onchange="tglDay(${i},'${g}',this.checked)">${g}</label>`).join('')}</div></div>`;}).join('')}
@@ -453,12 +453,12 @@ function vNast(){const s=S.settings;
     <span>Sets</span><input type="number" min="1" max="10" value="${s.sets}" onchange="setS('sets',this.value)">
     <span>Reps</span><input type="number" min="1" value="${s.rmin}" onchange="setS('rmin',this.value)">–<input type="number" min="1" value="${s.rmax}" onchange="setS('rmax',this.value)">
     <span>Rest (s)</span><input type="number" min="0" step="15" value="${s.rest}" onchange="setS('rest',this.value)"></div>
-    <label class="chk"><input type="checkbox" ${s.trackTime?'checked':''} onchange="S.settings.trackTime=this.checked;save();render()">Use timers (workout timer and rest timer)</label>
-    ${s.trackTime?`<label class="chk"><input type="checkbox" ${s.timer?'checked':''} onchange="S.settings.timer=this.checked;save()">Automatic rest timer after each set</label>`:''}
-    <label class="chk"><input type="checkbox" ${s.logSets?'checked':''} onchange="S.settings.logSets=this.checked;save()">Log weight and reps for each set (off = just tap Finish workout)</label>
+    <label class="chk"><input type="checkbox" ${s.trackTime?'checked':''} onchange="S.settings.trackTime=this.checked;save();render()">Timers</label>
+    ${s.trackTime?`<label class="chk"><input type="checkbox" ${s.timer?'checked':''} onchange="S.settings.timer=this.checked;save()">Auto rest timer</label>`:''}
+    <label class="chk"><input type="checkbox" ${s.logSets?'checked':''} onchange="S.settings.logSets=this.checked;save()">Log weight & reps</label>
 </div>
   <button class="pri" onclick="if(!S.plan||confirm('Build a new plan with these settings? The current plan will be replaced (your log stays).')){generatePlan();go('plan');}">Build plan</button></div>
-  <div class="card"><h3>Backup</h3><div class="muted">Your data is stored only in this browser. Make a backup now and then.</div>
+  <div class="card"><h3>Backup</h3>
    <div class="row" style="margin-top:8px"><button onclick="exportData()">Export</button><label class="btn">Import<input type="file" accept=".json" hidden onchange="importData(this.files[0])"></label>
    <button class="danger" onclick="if(confirm('Really delete EVERYTHING (plan, log, settings)?')){localStorage.removeItem(KEY);S=load();index();render();}">Delete all</button></div>
    <p class="muted">Favorites: ${S.favs.length} · excluded: ${S.excluded.length} ${S.excluded.length?`<button class="sm" onclick="S.excluded=[];save();render()">Clear excluded</button>`:''} · my exercises: ${S.custom.length}</p></div>

@@ -244,3 +244,13 @@ details.adv[open] summary{margin-bottom:10px}
 .link.danger{color:var(--warn)}
 .acct{display:flex;align-items:center;gap:12px}
 .avatar{width:42px;height:42px;border-radius:50%;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center;font-weight:800;font-size:18px}
+.code-pill{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;letter-spacing:.12em;background:var(--acc-soft);color:var(--acc);padding:8px 12px;border-radius:10px}
+.friend{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);margin-top:10px}
+.avatar.sm{width:34px;height:34px;font-size:15px}
+.vid{display:inline-flex;align-items:center;gap:6px;background:#ff3b30;color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:8px 14px;border-radius:999px;margin:0 0 12px}
+.ob-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.cmp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cmp>div{background:var(--card2);border-radius:14px;padding:12px;display:flex;flex-direction:column}
+.cmp b{font-size:20px;font-variant-numeric:tabular-nums}.cmp span{color:var(--mut);font-size:12px}
+.cmp .up{color:var(--acc);font-weight:700}.cmp .down{color:var(--warn);font-weight:700}
+select.rpe{padding:8px 2px;width:54px;border-radius:10px}

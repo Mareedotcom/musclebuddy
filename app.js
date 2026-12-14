@@ -78,7 +78,7 @@ let S = load();
 function applyTheme(){const t=S.settings.theme||'auto';const light=t==='light'||(t==='auto'&&matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.dataset.theme=light?'light':'dark';const m=document.querySelector('meta[name=theme-color]');if(m)m.content=light?'#f2f2f7':'#0b0c0f';}
 applyTheme();try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',applyTheme);}catch(e){}
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s)return Object.assign(structuredClone(DEF),s,{settings:Object.assign({},DEF.settings,s.settings)});}catch(e){}return structuredClone(DEF);}
-function save(){localStorage.setItem(KEY,JSON.stringify(S));}
+function save(){S.updatedAt=Date.now();localStorage.setItem(KEY,JSON.stringify(S));if(typeof cloudPush==='function')cloudPush();}
 
 const ALL = () => window.EXERCISES.concat(S.custom);
 let BYID = {};
@@ -542,6 +542,7 @@ function vNast(){const s=S.settings;
 </div>
   </details>
   <button class="pri" onclick="if(!S.plan||confirm('Build a new plan with these settings? The current plan will be replaced (your log stays).')){generatePlan();go('plan');}">Build plan</button></div>
+  ${typeof accountCard==='function'?accountCard():''}
   <div class="card"><h3>App</h3>
    <div class="seg">${['kg','lb'].map(u=>`<button class="${U()===u?'on':''}" onclick="S.settings.unit='${u}';save();render()">${u}</button>`).join('')}</div>
    <div class="seg" style="margin-top:8px">${[['auto','Auto'],['dark','Dark'],['light','Light']].map(([k,l])=>`<button class="${(s.theme||'auto')===k?'on':''}" onclick="S.settings.theme='${k}';save();applyTheme();render()">${l}</button>`).join('')}</div></div>

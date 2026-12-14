@@ -242,3 +242,5 @@ details.adv[open] summary{margin-bottom:10px}
 @keyframes demoSwap{0%,40%{opacity:0}50%,90%{opacity:1}100%{opacity:0}}
 .warn[onclick]{cursor:pointer}
 .link.danger{color:var(--warn)}
+.acct{display:flex;align-items:center;gap:12px}
+.avatar{width:42px;height:42px;border-radius:50%;background:var(--acc);color:var(--acc-ink);display:grid;place-items:center;font-weight:800;font-size:18px}

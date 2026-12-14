@@ -292,3 +292,9 @@ input.switch:checked{background:var(--acc)}input.switch:checked::after{transform
 .sh-prev{display:flex;justify-content:center;margin-bottom:12px;min-height:120px;align-items:center}
 .sh-prev img{width:100%;max-width:300px;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
 a.btn.wide{display:flex;justify-content:center;text-decoration:none}
+td.wstep{display:flex;align-items:center;gap:4px}
+td.wstep input{min-width:0;flex:1}
+button.stp{flex:0 0 30px;height:40px;min-height:0;padding:0;border-radius:10px;background:var(--card3,#3a3d44);color:var(--txt);font-size:20px;font-weight:700;line-height:1}
+button.stp:active{background:var(--acc);color:var(--acc-ink)}
+td.wstep input{padding-left:2px;padding-right:2px;text-align:center}
+button.stp{flex-basis:28px}

@@ -185,7 +185,7 @@ function splitDays(){
   for(let i=0;i<s.days;i++) out.push(d[i%d.length]);
   return out;
 }
-function generatePlan(){supIdx=0;if(S.plan)delete S.plan.program;
+function generatePlan(){setTimeout(cacheImgs,1500);supIdx=0;if(S.plan)delete S.plan.program;
   if(S.settings.split==='mine'){const md=S.settings.mydays;
     S.plan={days:Array.from({length:S.settings.days},(_,i)=>(g=>buildGroups(g,daySS(i,g)))(md[i]&&md[i].length?md[i]:PAIRS[i%PAIRS.length]))};S.dayIdx=0;S.current=null;save();return;}
   const names=splitDays(), count={};
@@ -277,8 +277,8 @@ function vTrening(){
       ${sg.up?`<div class="hint">+${sg.inc} ${U()}</div>`:''}${sg.deload?`<div class="warn" onclick="exMenu(${i})">Stuck at ${sg.from} ${U()} 3× — lighter today, or swap</div>`:''}${it.sup?`<div class="hint">${INJURIES[it.sup].l} support · light weight</div>`:''}${!it.sup&&injuryOf(e)?`<div class="warn">May stress ${injuryOf(e).toLowerCase()}</div>`:''}</div>
       <button class="icon" onclick="exMenu(${i})" aria-label="More">${DOTS}</button></div>
       ${S.settings.logSets?`<table class="sets"><tr><th>Set</th><th>Previous</th><th>${U()}</th><th>Reps</th>${S.settings.rpe?'<th>RPE</th>':''}<th></th></tr>
-      ${it.sets.map((s,j)=>{const k=s.wu?-1:n++;const pk=k>=0?prev[k]:null,p=pk?`${pk.w||0} × ${pk.r||0}`:'—';return `<tr class="${s.done?'done':''}${s.wu?' wu':''}${s.t?' t-'+s.t:''}"><td class="stype" onclick="setType(${i},${j})">${s.wu?'W':s.t?s.t.toUpperCase():k+1}</td><td class="prev" ${pk&&!s.wu?`onclick="fillPrev(${i},${j},'${esc(pk.w||'')}','${esc(pk.r||'')}')"`:''}>${s.wu?'':p}</td><td><input type="number" inputmode="decimal" step="0.5" placeholder="0" value="${esc(s.w)}" onchange="setVal(${i},${j},'w',this.value)"></td>
-        <td><input type="number" inputmode="numeric" placeholder="${it.rmax}" value="${esc(s.r)}" onchange="setVal(${i},${j},'r',this.value)"></td>
+      ${(()=>{stepAt=i===curIdx()?it.sets.findIndex(x=>!x.wu&&!x.done):-1;return '';})()}${it.sets.map((s,j)=>{const k=s.wu?-1:n++;const pk=k>=0?prev[k]:null,p=pk?`${pk.w||0} × ${pk.r||0}`:'—';return `<tr class="${s.done?'done':''}${s.wu?' wu':''}${s.t?' t-'+s.t:''}"><td class="stype" onclick="setType(${i},${j})">${s.wu?'W':s.t?s.t.toUpperCase():k+1}</td><td class="prev" ${pk&&!s.wu?`onclick="fillPrev(${i},${j},'${esc(pk.w||'')}','${esc(pk.r||'')}')"`:''}>${s.wu?'':p}</td><td${stepAt===j?' class="wstep"':''}>${stepAt===j?`<button class="stp" onclick="stepW(${i},${j},-1)" aria-label="Less">−</button>`:''}<input type="number" inputmode="decimal" step="0.5" placeholder="0" value="${esc(s.w)}" onfocus="this.select()" onchange="setVal(${i},${j},'w',this.value)">${stepAt===j?`<button class="stp" onclick="stepW(${i},${j},1)" aria-label="More">+</button>`:''}</td>
+        <td><input type="number" inputmode="numeric" placeholder="${it.rmax}" value="${esc(s.r)}" onfocus="this.select()" onchange="setVal(${i},${j},'r',this.value)"></td>
         ${S.settings.rpe?`<td><select class="rpe" onchange="setVal(${i},${j},'rpe',this.value)"><option value="">–</option>${[6,7,7.5,8,8.5,9,9.5,10].map(v=>`<option ${String(s.rpe)===String(v)?'selected':''}>${v}</option>`).join('')}</select></td>`:''}
         <td><input type="checkbox" ${s.done?'checked':''} onchange="tick(${i},${j},this.checked)"></td></tr>`;}).join('')}</table>
       <button class="link" onclick="addSet(${i})">+ Add set</button>`:''}
@@ -324,6 +324,13 @@ function switchDay(i){S.dayIdx=i;S.current=null;openEx.clear();render();}
 function setType(i,j){const s=S.current.items[i].sets[j];const o=[null,'wu','d','f'];const cur=s.wu?'wu':s.t||null;const nx=o[(o.indexOf(cur)+1)%o.length];
   delete s.t;s.wu=nx==='wu';if(nx==='d'||nx==='f')s.t=nx;if(!s.wu)delete s.wu;save();render();toast({wu:'Warm-up set',d:'Drop set',f:'Failure set'}[nx]||'Normal set');}
 function fillPrev(i,j,w,r){const s=S.current.items[i].sets[j];s.w=w;s.r=r;save();render();}
+let stepAt=-1;
+function stepW(i,j,d){const it=S.current.items[i],s=it.sets[j],inc=U()==='lb'?5:2.5;let base=+s.w;if(!base&&s.w!=='0'){const p=it.sets.slice(0,j).reverse().find(x=>+x.w);base=p?+p.w:(+lastW(it.id)||0);}
+  s.w=String(Math.max(0,Math.round((base+d*inc)*4)/4));save();render();}
+function cacheImgs(){if(!navigator.onLine||!('serviceWorker' in navigator)||!navigator.serviceWorker.controller||!S.plan)return;
+  const ids=new Set(S.plan.days.flatMap(d=>d.items.map(it=>it.id)));if(S.current)S.current.items.forEach(it=>ids.add(it.id));
+  const urls=[...ids].flatMap(id=>((BYID[id]||{}).img||[]).slice(0,2).map(x=>IMG+x));let k=0;
+  const next=()=>{const batch=urls.slice(k,k+6);k+=6;if(!batch.length)return;Promise.all(batch.map(u=>fetch(u,{mode:'cors'}).catch(()=>{}))).then(()=>setTimeout(next,150));};next();}
 function setVal(i,j,k,v){S.current.items[i].sets[j][k]=v;save();}
 function tick(i,j,v){if(v){unlockAudio();keepAwake();}const s=S.current.items[i].sets[j];s.done=v;if(!v)openEx.add(i);else openEx.delete(i);const wasCur=curIdx();if(v&&!s.r)s.r=String(S.current.items[i].rmax);
   if(v&&S.current.items[i].sets[j+1]&&!S.current.items[i].sets[j+1].w)S.current.items[i].sets[j+1].w=s.w;save();render();if(!v)return;try{navigator.vibrate&&navigator.vibrate(15);}catch(e){}const nc=curIdx();if(nc!==wasCur&&nc>=0){const el=document.getElementById('ex'+nc);if(el)setTimeout(()=>el.scrollIntoView({behavior:'smooth',block:'center'}),80);}else if(nc<0)toast('All sets done — tap Finish');const p=partnerOf(i);
@@ -674,3 +681,4 @@ $('#modal').onclick=e=>{if(e.target.id==='modal')closeModal();};
 document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>go(b.dataset.tab));
 trDom(document.querySelector('#tabs'));
 go(S.plan?'trening':'nastavitve');
+setTimeout(cacheImgs,4000);

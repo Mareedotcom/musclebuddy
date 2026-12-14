@@ -87,7 +87,11 @@ const SL = {
   'Are you sure? Your workouts stay only on this device.':'Si prepričan? Treningi ostanejo samo na tej napravi.',
   'Build a new plan with these settings? The current plan will be replaced (your log stays).':'Sestavim nov plan s temi nastavitvami? Trenutni plan bo zamenjan (dnevnik ostane).',
   'Target':'Cilj','Bar':'Drog','Calculate':'Izračunaj','Each side:':'Na vsako stran:','no plates':'brez ploščic','Target is lighter than the bar.':'Cilj je lažji od droga.',
-  'Welcome':'Dobrodošel','Cables':'Kabli','Machines':'Naprave','Foam roller':'Valj','Olympic lifting':'Olimpijsko dvigovanje',
+  'Welcome':'Dobrodošel',
+  'Tools':'Orodja','Short on time?':'Malo časa?','1RM calculator':'Kalkulator 1RM','Reset workout':'Ponastavi trening','How much time do you have?':'Koliko časa imaš?',
+  'Keep full workout':'Obdrži cel trening','Shortened to':'Skrajšano na','Already fits':'Že ustreza','estimated 1-rep max':'ocenjeni maksimum za 1 ponovitev',
+  'Sound when rest ends':'Zvok ob koncu odmora','min':'min',
+  'All muscles recovered ✓':'Vse mišice so spočite ✓','Add a supportive exercise':'Dodaj podporno vajo','Cables':'Kabli','Machines':'Naprave','Foam roller':'Valj','Olympic lifting':'Olimpijsko dvigovanje',
   'Not trained yet':'Še netrenirano','Favorites':'Priljubljene','excluded':'izključene','my exercises':'moje vaje','🏆 Best':'🏆 Najboljše','Best':'Najboljše',
   ', license: Unlicense (public domain). Muscle illustrations:':', licenca: Unlicense (javna last). Ilustracije mišic:','English':'English','Slovenščina':'Slovenščina'
 };

@@ -365,10 +365,35 @@ function finish(){letSleep();const bBefore=new Set(earned());
   S.log.push({date:c.date,day:c.day,dur,vol:Math.round(vol),prs,items:c.items.map(it=>({id:it.id,name:(BYID[it.id]||{}).n,sets:it.sets,note:it.note||''}))});
   if(!c.free)S.dayIdx=(c.dayIdx+1)%S.plan.days.length;S.current=null;openEx.clear();save();stopTimer();go('dnevnik');
   openModal(`<h2>Workout complete</h2><div class="stats">${c.start?`<div><b>${fmtT(dur)}</b><span>duration</span></div>`:''}${vol?`<div><b>${Math.round(vol).toLocaleString()} ${U()}</b><span>volume</span></div>`:''}<div><b>${sets}</b><span>sets</span></div><div><b>${streak()}</b><span>week streak</span></div></div>
-    ${prs.length?`<h3>New personal records</h3>${prs.map(x=>`<div>🏆 ${esc(x)}</div>`).join('')}`:''}${BADGES.filter(b=>!bBefore.has(b[0])&&earned().includes(b[0])).map(b=>`<div class="new-badge">${b[1]} ${T('New badge')}: <b>${T(b[2])}</b></div>`).join('')}<button class="pri wide" style="margin-top:14px" onclick="shareLast()">Share</button>`);
+    ${prs.length?`<h3>New personal records</h3>${prs.map(x=>`<div>🏆 ${esc(x)}</div>`).join('')}`:''}${BADGES.filter(b=>!bBefore.has(b[0])&&earned().includes(b[0])).map(b=>`<div class="new-badge">${b[1]} ${T('New badge')}: <b>${T(b[2])}</b></div>`).join('')}<button class="pri wide" style="margin-top:14px" onclick="shareImage()">Share</button>`);
 }
 
-function shareLast(){const l=S.log[S.log.length-1];if(!l)return;
+let shareFile=null;
+function svgImg(prim,sec){const css='polygon{stroke:#0f1216;stroke-width:6;stroke-linejoin:round}.b0{fill:#2c313b}.bh{fill:#252a32}.b1{fill:#1f6e52}.b2{fill:#3ee0a1}';
+  const svg=bodySvg(prim,sec,'body').replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replace(/>/,`><style>${css}</style>`);
+  return new Promise(r=>{const im=new Image();im.onload=()=>r(im);im.onerror=()=>r(null);im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);});}
+async function shareImage(i){const l=S.log[i==null?S.log.length-1:i];if(!l)return;
+  openModal(`<h2>${T('Share')}</h2><div id="shPrev" class="sh-prev"><div class="muted">…</div></div><div id="shBtns"></div>`);
+  const W=1080,H=1920,cv=document.createElement('canvas');cv.width=W;cv.height=H;const g=cv.getContext('2d');const F='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif';
+  const bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#0b0d10');bg.addColorStop(1,'#0f1a16');g.fillStyle=bg;g.fillRect(0,0,W,H);
+  const gl=g.createRadialGradient(W/2,760,40,W/2,760,560);gl.addColorStop(0,'rgba(62,224,161,.16)');gl.addColorStop(1,'rgba(62,224,161,0)');g.fillStyle=gl;g.fillRect(0,0,W,H);
+  const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();};
+  g.fillStyle='#3ee0a1';rr(80,96,72,72,20);g.fill();g.fillStyle='#03241a';g.fillRect(100,127,32,10);g.fillRect(96,117,8,30);g.fillRect(128,117,8,30);
+  g.textBaseline='middle';g.font=`700 44px ${F}`;g.fillStyle='#fff';g.fillText('Muscle',176,133);const mw=g.measureText('Muscle').width;g.fillStyle='#3ee0a1';g.fillText('Buddy',176+mw,133);
+  g.textBaseline='alphabetic';g.fillStyle='#3ee0a1';g.font=`700 32px ${F}`;g.fillText(new Date(l.date+'T12:00').toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'long'}).toUpperCase(),80,300);
+  g.fillStyle='#fff';let fs=92;g.font=`800 ${fs}px ${F}`;while(g.measureText(l.day).width>W-160&&fs>52){fs-=4;g.font=`800 ${fs}px ${F}`;}g.fillText(l.day,80,400);
+  const pm=new Set(),sm=new Set();for(const it of l.items)if(work(it.sets).length){const e=BYID[it.id]||{};(e.p||[]).forEach(m=>pm.add(m));(e.s||[]).forEach(m=>sm.add(m));}
+  const im=await svgImg([...pm],[...sm].filter(m=>!pm.has(m)));if(im){const h=700,w=h*2040/2200;g.drawImage(im,(W-w)/2,450,w,h);}
+  const sets=l.items.reduce((a,it)=>a+work(it.sets).length,0);const st=[[l.dur?fmtT(l.dur):null,T('duration')],[l.vol?l.vol.toLocaleString(LOC())+' '+U():null,T('volume')],[String(sets),T('sets')]].filter(x=>x[0]);
+  const bw=(W-160-(st.length-1)*24)/st.length;st.forEach(([v,k],j)=>{const x=80+j*(bw+24);g.fillStyle='rgba(255,255,255,.06)';rr(x,1200,bw,170,32);g.fill();g.textAlign='center';g.fillStyle='#fff';g.font=`800 56px ${F}`;g.fillText(v,x+bw/2,1290);g.fillStyle='#8a8f9a';g.font=`500 30px ${F}`;g.fillText(k,x+bw/2,1340);g.textAlign='left';});
+  let y=1460;g.font=`600 34px ${F}`;for(const pr of (l.prs||[]).slice(0,2)){g.fillStyle='#f5c04a';g.fillText('🏆 '+(pr.length>46?pr.slice(0,45)+'…':pr),80,y);y+=56;}
+  g.fillStyle='#c9cdd4';g.font=`500 32px ${F}`;for(const it of l.items.filter(it=>work(it.sets).length).slice(0,(l.prs||[]).length?4:6)){const b=work(it.sets).reduce((a,x)=>(+x.w||0)>(+a.w||0)?x:a,{w:0,r:0});const nm=it.name||(BYID[it.id]||{}).n||'';
+    g.fillText(nm.length>34?nm.slice(0,33)+'…':nm,80,y);g.textAlign='right';g.fillStyle='#fff';g.fillText(b.w?`${b.w} ${U()} × ${b.r}`:`${work(it.sets).length} ${T('sets')}`,W-80,y);g.textAlign='left';g.fillStyle='#c9cdd4';y+=52;}
+  g.textAlign='center';g.fillStyle='#5d636e';g.font=`500 28px ${F}`;g.fillText('mareedotcom.github.io/musclebuddy',W/2,H-80);g.textAlign='left';
+  cv.toBlob(b=>{shareFile=new File([b],'musclebuddy-workout.png',{type:'image/png'});const url=URL.createObjectURL(b);const pv=$('#shPrev');if(!pv)return;pv.innerHTML=`<img src="${url}" alt="">`;
+    const can=navigator.canShare&&navigator.canShare({files:[shareFile]});
+    $('#shBtns').innerHTML=`${can?`<button class="pri wide" onclick="navigator.share({files:[shareFile]}).catch(()=>{})">${T('Share image')}</button>`:''}<a class="btn wide${can?'':' pri'}" style="margin-top:8px" href="${url}" download="musclebuddy-workout.png">${T('Save image')}</a><button class="link wide" style="margin-top:6px" onclick="shareLast(${i==null?'':i})">${T('Share as text')}</button>`;},'image/png');}
+function shareLast(i){const l=S.log[i==null?S.log.length-1:i];if(!l)return;
   const t=`💪 ${l.day} — ${l.date}${l.dur?' · '+fmtT(l.dur):''}${l.vol?' · '+l.vol.toLocaleString()+' '+U():''}\n`+l.items.filter(it=>work(it.sets).length).map(it=>`${it.name}: ${work(it.sets).map(x=>`${x.w||0}×${x.r||0}`).join(', ')}`).join('\n')+(l.prs.length?`\n🏆 ${l.prs.join(', ')}`:'')+'\n— MuscleBuddy';
   if(navigator.share)navigator.share({text:t}).catch(()=>{});else navigator.clipboard.writeText(t).then(()=>toast('Copied'));}
 // ---------- odmor ----------
@@ -462,7 +487,7 @@ function renderList(){const r=filtered(),fav=new Set(S.favs),ex=new Set(S.exclud
 function picker(cb){F.lim=60;openModal(`<h2>Choose an exercise</h2>${filtersHtml()}<div class="list" id="pickList" style="margin-top:10px"></div>`);pickCb=cb;renderList();}
 function choose(id){const cb=pickCb;closeModal();cb&&cb(id);}
 function showEx(id){const e=BYID[id];if(!e)return;const fav=S.favs.includes(id),ex=S.excluded.includes(id);
-  openModal(`<h2>${esc(e.n)}</h2><a class="vid" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.n+' exercise proper form')}" target="_blank" rel="noopener">▶ Watch video</a>${e.img&&e.img.length?`<div class="demo-anim${e.img.length>1?' two':''}">${e.img.slice(0,2).map((x,k)=>`<img src="${IMG+x}" alt="" class="f${k}" onerror="this.parentNode.remove()">`).join('')}</div>`:''}<div class="bigmap">${bodySvg(e.p,e.s,'body big')}<div class="legend"><span><i class="l2"></i>Primary</span><span><i class="l1"></i>Secondary</span></div></div>
+  openModal(`<h2>${esc(e.n)}</h2><a class="vid" href="https://www.youtube.com/results?search_query=${encodeURIComponent(e.n+' exercise proper form')}" target="_blank" rel="noopener">▶ Watch video</a>${e.img&&e.img.length?`<div class="demo-anim${e.img.length>1?' two':''}">${e.img.slice(0,2).map((x,k)=>`<img src="${IMG+x}" alt="" class="f${k}" onerror="this.parentNode.remove()">`).join('')}</div>`:''}${typeof tipsFor==='function'?`<div class="tips"><b>${T('Key points')}</b><ul>${tipsFor(e).map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:''}<div class="bigmap">${bodySvg(e.p,e.s,'body big')}<div class="legend"><span><i class="l2"></i>Primary</span><span><i class="l1"></i>Secondary</span></div></div>
    <p><span class="tag">Primary: ${esc(mus(e))}</span>${e.s&&e.s.length?`<span class="tag">Secondary: ${esc(e.s.map(m=>MUSCLES[m]||m).join(', '))}</span>`:''}
    <span class="tag">${EQUIP[e.e]||esc(e.e)}</span><span class="tag">${LEVELS[e.l]||''}</span><span class="tag">${CATS[e.c]||esc(e.c)}</span></p>
    <h3>How to perform</h3><ol>${(e.i||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
@@ -550,7 +575,7 @@ function calendar(){const days=new Set(S.log.map(l=>l.date)),f=new Date(calM+'-0
   let h='<div class="cal">'+['M','T','W','T','F','S','S'].map(x=>`<span class="cal-h">${x}</span>`).join('')+'<span></span>'.repeat(off);
   for(let d=1;d<=n;d++){const ds=calM+'-'+String(d).padStart(2,'0');h+=`<span class="${days.has(ds)?'on':''}${ds===t?' today':''}">${d}</span>`;}
   return h+'</div>';}
-function editLog(i){const l=S.log[i];openModal(`<h2>Edit workout</h2><div class="row"><input type="date" value="${l.date}" onchange="S.log[${i}].date=this.value;save()"><input class="grow" value="${esc(l.day)}" onchange="S.log[${i}].day=this.value;save()"></div>
+function editLog(i){const l=S.log[i];openModal(`<div class="row"><h2 class="grow">Edit workout</h2><button class="sm" onclick="shareImage(${i})">Share</button></div><div class="row"><input type="date" value="${l.date}" onchange="S.log[${i}].date=this.value;save()"><input class="grow" value="${esc(l.day)}" onchange="S.log[${i}].day=this.value;save()"></div>
   ${l.items.map((it,k)=>`<h3 style="margin-top:16px">${esc(it.name||(BYID[it.id]||{}).n)}</h3><table class="sets"><tr><th>Set</th><th>${U()}</th><th>Reps</th><th></th></tr>${it.sets.map((x,j)=>`<tr class="${x.done?'done':''}"><td>${x.wu?'W':j+1}</td><td><input type="number" inputmode="decimal" value="${esc(x.w)}" onchange="logSet(${i},${k},${j},'w',this.value)"></td><td><input type="number" inputmode="numeric" value="${esc(x.r)}" onchange="logSet(${i},${k},${j},'r',this.value)"></td><td><input type="checkbox" ${x.done?'checked':''} onchange="logSet(${i},${k},${j},'done',this.checked)"></td></tr>`).join('')}</table>`).join('')}
   <button class="pri wide" style="margin-top:16px" onclick="closeModal();render()">Done</button>
   <button class="link danger" style="margin-top:8px" onclick="snap();S.log.splice(${i},1);save();closeModal();render();undoToast('Workout deleted')">Delete workout</button>`);}

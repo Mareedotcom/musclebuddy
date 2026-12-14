@@ -88,6 +88,7 @@ const SL = {
   'Build a new plan with these settings? The current plan will be replaced (your log stays).':'Sestavim nov plan s temi nastavitvami? Trenutni plan bo zamenjan (dnevnik ostane).',
   'Target':'Cilj','Bar':'Drog','Calculate':'Izračunaj','Each side:':'Na vsako stran:','no plates':'brez ploščic','Target is lighter than the bar.':'Cilj je lažji od droga.',
   'Welcome':'Dobrodošel',
+  'Key points':'Ključne točke','Share image':'Deli sliko','Save image':'Shrani sliko','Share as text':'Deli kot besedilo',
   'Undo':'Razveljavi','Exercise removed':'Vaja odstranjena','Set removed':'Serija odstranjena','Day deleted':'Dan izbrisan','Workout deleted':'Trening izbrisan',
   'Workout reset':'Trening ponastavljen','Order changed':'Vrstni red spremenjen','Reorder exercises':'Spremeni vrstni red vaj','Drag ≡ to change the order':'Povleci ≡ za spremembo vrstnega reda',
   'Badges':'Značke','New badge':'Nova značka','First workout':'Prvi trening','10 workouts':'10 treningov','25 workouts':'25 treningov','50 workouts':'50 treningov','100 workouts':'100 treningov',

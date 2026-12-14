@@ -1,7 +1,7 @@
 // MuscleBuddy: prijava in sinhronizacija v oblak (Supabase, brezplačen paket).
 // SB_URL in SB_KEY sta javna podatka projekta (publishable/anon key) – zaščito podatkov zagotavlja RLS v bazi.
-const SB_URL = '';
-const SB_KEY = '';
+const SB_URL = 'https://yhcnfvihledrqrnpwcjf.supabase.co';
+const SB_KEY = 'sb_publishable_GyYgarDmISgxo84rFNQhxQ_9PzpGkh1';
 let sb = null, cloudUser = null, pushT = null, cloudState = '';
 
 function cloudOn(){ return !!(SB_URL && SB_KEY && window.supabase); }
